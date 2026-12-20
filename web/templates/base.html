@@ -1,44 +1,63 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="vi" data-sdv-scale="3" data-sdv-theme="night" class="sdv-responsive-2x">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}SlopTotal{% endblock %}</title>
-    <meta name="description" content="{% block meta_description %}Self-hosted AI text detector. {{ engine_count }} open detection engines run on this server; nothing is sent to third parties.{% endblock %}">
-    <meta name="theme-color" content="#f3efe6" media="(prefers-color-scheme: light)">
-    <meta name="theme-color" content="#171512" media="(prefers-color-scheme: dark)">
+    <title>{% block title %}Slop-Check 9000{% endblock %}</title>
+    <meta name="description" content="{% block meta_description %}Trình phát hiện văn bản AI cục bộ với {{ engine_count }} bộ kiểm tra chạy trực tiếp trên máy.{% endblock %}">
+    <meta name="theme-color" content="#0D1226">
     <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
     <meta name="robots" content="noindex">
-    <link rel="preload" href="/static/fonts/ibm-plex-sans.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="/static/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/static/fonts/fonts.css">
-    <link rel="stylesheet" href="/static/css/tokens.css">
-    <link rel="stylesheet" href="/static/css/system.css">
-    <link rel="stylesheet" href="/static/css/app.css">
+    <link rel="stylesheet" href="/static/vendor/stardew-ui/src/styles/tokens.css">
+    <link rel="stylesheet" href="/static/vendor/stardew-ui/src/styles/nine-slice.css">
+    <link rel="stylesheet" href="/static/vendor/stardew-ui/src/styles/components.css">
+    <link rel="stylesheet" href="/static/vendor/stardew-ui/src/styles/themes.css">
+    <link rel="stylesheet" href="/static/vendor/stardew-ui/src/styles/motion.css">
+    <link rel="stylesheet" href="/static/vendor/stardew-ui/src/styles/print.css">
+    <link rel="stylesheet" href="/static/css/slop-pixel.css">
 </head>
-<body class="st-root">
-    <header class="st-header">
-        <div class="st-header__inner">
-            <a href="/" class="st-logo" aria-label="SlopTotal home">
-                <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect class="st-logo__tile" width="32" height="32" rx="7"/><g transform="translate(16 18.2) scale(1.16) translate(-16 -18.6)"><path class="st-logo__clean" d="M5.5 22.5A10.5 10.5 0 0 1 16 12" fill="none" stroke-opacity=".55" stroke-width="4.6" stroke-linecap="round"/><path class="st-logo__slop" d="M16 12A10.5 10.5 0 0 1 26.5 22.5" fill="none" stroke-width="4.6" stroke-linecap="round"/><path class="st-logo__needle" d="M15 24L22 15" stroke-width="3.2" stroke-linecap="round"/></g></svg>
-                <span class="st-logo__word">SlopTotal</span>
-            </a>
-            <nav class="st-header__nav" aria-label="Main">
-                <a href="/"{% if request.url.path == "/" %} aria-current="page"{% endif %}>Detector</a>
-                <a href="/docs">API</a>
-                <a href="https://github.com/pablocaeg/sloptotal" class="hide-sm">GitHub</a>
-            </nav>
-        </div>
-    </header>
-    <main>
-        {% block content %}{% endblock %}
-    </main>
-    <footer class="st-footer">
-        <div class="footer-line">
-            <span>Self-hosted SlopTotal. Every engine runs on this server; no text is sent to third parties.</span>
-            <span><a href="https://github.com/pablocaeg/sloptotal">Source</a> · MIT licence</span>
-        </div>
-    </footer>
+<body class="sdv-root" data-local-mode="{{ '1' if local_mode else '0' }}">
+    <div class="sdv-scenic-bg" aria-hidden="true"></div>
+    <div class="sc-page">
+        <header class="sc-header">
+            <div class="sc-container">
+                <div class="sdv-9slice sdv-frame-wood sdv-panel sc-header__bar">
+                    <a href="/" class="sc-brand" aria-label="Trang chủ Slop-Check 9000">
+                        <span class="sdv-icon sdv-icon--star sdv-icon--star-twinkle" aria-hidden="true"></span>
+                        <span class="sc-brand__title">Slop-Check 9000</span>
+                    </a>
+                    <div class="sc-header__right">
+                        {% if local_mode %}
+                        <div class="sc-hud" id="gpu-hud" title="Trạng thái GPU &amp; VRAM">
+                            <span class="sc-hud__text" id="gpu-hud-text">GPU: đang kiểm tra…</span>
+                            <span class="sc-hud__bar" aria-hidden="true"><span class="sc-hud__fill" id="gpu-hud-fill"></span></span>
+                            <button type="button" class="sdv-9slice sdv-frame-btn sdv-btn sdv-btn--bold" id="gpu-sleep-btn">Ngủ GPU</button>
+                        </div>
+                        {% endif %}
+                        <nav class="sc-nav" aria-label="Điều hướng chính">
+                            <a href="/" class="sdv-9slice sdv-frame-btn sdv-btn sdv-btn--bold"{% if request.url.path == "/" %} aria-current="page"{% endif %}>Kiểm tra</a>
+                            <a href="/docs" class="sdv-9slice sdv-frame-btn sdv-btn sdv-btn--bold">API</a>
+                        </nav>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="sc-main">
+            <div class="sc-container">
+                {% block content %}{% endblock %}
+            </div>
+        </main>
+
+        <footer class="sc-footer">
+            <div class="sc-container">
+                <span>Slop-Check 9000 · Chạy hoàn toàn cục bộ trên máy của bạn, không gửi văn bản ra bên ngoài.</span>
+            </div>
+        </footer>
+    </div>
+
+    <div id="sdv-toast" class="sdv-toast" role="status" aria-live="polite" hidden></div>
+    <script type="module" src="/static/js/pixel-shell.js"></script>
     {% block scripts %}{% endblock %}
 </body>
 </html>

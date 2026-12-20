@@ -1,0 +1,190 @@
+/* ==========================================================================
+   Stardew-Inspired Pixel UI Framework — Design Tokens
+   Measured from quantitative pixel analysis (.ref-analysis/raw-palettes.json)
+   All code, tokens, and font stacks tuned for crisp integer scaling + 100% VI
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Local Open-Source Pixel Fonts (SIL OFL 1.1, verified 134/134 Vietnamese)
+   -------------------------------------------------------------------------- */
+@font-face {
+  font-family: 'Handjet';
+  src: url('../../assets/fonts/Handjet-Variable.ttf') format('truetype');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'VT323';
+  src: url('../../assets/fonts/VT323-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'ArkPixel';
+  src: url('../../assets/fonts/ArkPixel-12px-Proportional-Latin.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Tiny5';
+  src: url('../../assets/fonts/Tiny5-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* --------------------------------------------------------------------------
+   2. Root Tokens
+   -------------------------------------------------------------------------- */
+:root {
+  /* Pixel Grid & Integer Scaling (never use fractional scale!) */
+  --sdv-scale: 3;
+  --sdv-px: calc(1px * var(--sdv-scale)); /* 1 art pixel = 3 CSS px by default */
+
+  /* Wood Outline & Frame Ramp (dark -> bright) */
+  --sdv-wood-outline-deep: #44121C; /* Deepest maroon-brown outer stroke */
+  --sdv-wood-outline:      #5B2B2A; /* Standard outline (tabs, inputs, HUD) */
+  --sdv-wood-shadow:       #853605; /* Shaded wood bevel (bottom/left outer, inner wood) */
+  --sdv-wood-mid:          #B14E05; /* Core mid-tone wood frame */
+  --sdv-wood-light:        #DC7B05; /* Lit wood rim bevel (top/right) */
+  --sdv-wood-bright:       #FA9305; /* Amber highlight & primary action button fill */
+  --sdv-wood-glint:        #F7BA00; /* Top glint on raised amber buttons */
+  --sdv-wood-rivet:        #967B65; /* Corner brass/wood-pin stud accent */
+
+  /* Parchment & Recessed Surface Ramp (bright -> deep sunken) */
+  --sdv-parchment-highlight: #FFF0BA; /* Brightest inner bevel rim & light ink on wood */
+  --sdv-parchment-light:     #FFE5BA; /* Reflected inner rim highlight (bottom/left) */
+  --sdv-parchment-letter:    #FFE4B3; /* Letter / mail card surface */
+  --sdv-parchment-base:      #FFD284; /* Primary dialog & menu panel surface */
+  --sdv-parchment-input:     #F9BA66; /* Text input & select surface */
+  --sdv-parchment-bevel:     #ECA65F; /* Recessed top/right inner shadow bevel */
+  --sdv-parchment-sunken:    #E4AE6E; /* Tab seam, hover tint, text drop-shadow */
+  --sdv-slot-surface:        #D68F54; /* Deep sunken inventory slot surface */
+  --sdv-slot-shadow:         #C47A48; /* Sunken slot recessed border */
+  --sdv-input-shadow:        #965C3A; /* Warm brown bottom/left border on text inputs */
+
+  /* Engraved Inner Dividers */
+  --sdv-divider-groove:      #B67038;
+  --sdv-divider-highlight:   #FFE5BA;
+
+  /* Ink & Typography Colors (all verified >= WCAG AA on target surfaces) */
+  --sdv-text-primary:        #5B2B2A; /* 8.12:1 AAA on #FFD284 | 9.32:1 AAA on #FFE4B3 */
+  --sdv-text-strong:         #44121C; /* 10.97:1 AAA on #FFD284 | 5.87:1 AA on #D68F54 */
+  --sdv-text-muted:          #853605; /* 5.86:1 AA on #FFD284 (choices, helper copy) */
+  --sdv-text-label:          #9B2C16; /* 5.35:1 AA on #FFD284 (terracotta form labels) */
+  --sdv-text-on-wood:        #FFF0BA; /* 7.29:1 AAA on #853605 | 13.66:1 AAA on #44121C */
+  --sdv-text-counter:        #FFFFFF; /* Paired with 1px --sdv-wood-outline-deep outline */
+  --sdv-text-disabled:       rgba(91, 43, 42, 0.48);
+
+  /* HUD & Semantic Accents */
+  --sdv-energy-deep:         #388727;
+  --sdv-energy-mid:          #528B2E;
+  --sdv-energy-bright:       #48B221;
+  --sdv-energy-glow:         #97E44B;
+
+  --sdv-gold-bright:         #F7BA00;
+  --sdv-gold-mid:            #FA9305;
+  --sdv-gold-deep:           #B14E05;
+
+  --sdv-danger:              #D43200; /* 4.93:1 AA with #FFFFFF */
+  --sdv-danger-bright:       #FF303A;
+  --sdv-water:               #4877BA;
+  --sdv-water-light:         #63A8FF;
+
+  /* Canvas Backdrop (for cozy showcase / modal scrims) */
+  --sdv-backdrop-night:      #221C24;
+  --sdv-scrim:               rgba(20, 12, 16, 0.58);
+
+  /* Crisp Cast Shadows (zero blur; light from top-right -> shadow bottom-left) */
+  --sdv-cast-shadow-color:   rgba(57, 54, 65, 0.26);  /* Measured #39364142 */
+  --sdv-cast-shadow-strong:  rgba(0, 0, 0, 0.36);     /* Measured #0000005D */
+  --sdv-shadow-panel:        calc(-2 * var(--sdv-px)) calc(2 * var(--sdv-px)) 0 var(--sdv-cast-shadow-color);
+  --sdv-shadow-float:        calc(-2 * var(--sdv-px)) calc(2 * var(--sdv-px)) 0 var(--sdv-cast-shadow-strong);
+  --sdv-shadow-control:      calc(-1 * var(--sdv-px)) calc(1 * var(--sdv-px)) 0 var(--sdv-cast-shadow-color);
+
+  /* Hard Pixel Text Drop-Shadows (zero blur, preserves Vietnamese diacritics) */
+  --sdv-text-shadow-sm:      1px 1px 0 var(--sdv-parchment-sunken);
+  --sdv-text-shadow-md:      2px 2px 0 var(--sdv-parchment-sunken);
+  --sdv-text-shadow-wood:    2px 2px 0 var(--sdv-wood-outline-deep);
+  --sdv-text-outline-counter:
+    -1px 0 0 var(--sdv-wood-outline-deep),
+     1px 0 0 var(--sdv-wood-outline-deep),
+     0 -1px 0 var(--sdv-wood-outline-deep),
+     0  1px 0 var(--sdv-wood-outline-deep);
+
+  /* Geometry & 9-Slice Native Pixel Measurements (synced with assets/ui/manifest.json) */
+  --sdv-radius:              0px; /* Never use smooth border-radius; corners are stepped pixel art */
+  --sdv-slice-panel:         6;   /* 20x20 wooden panel native 1x corner slice */
+  --sdv-slice-parchment:     5;   /* 18x18 parchment / letter card native 1x corner slice */
+  --sdv-slice-button:        4;   /* 15x15 framed button native 1x corner slice */
+  --sdv-slice-slot:          3;   /* 16x16 inventory slot native 1x corner slice */
+  --sdv-slice-input:         3;   /* 16x14 text input frame native 1x slice */
+
+  --sdv-border-panel:        calc(var(--sdv-slice-panel) * var(--sdv-px));
+  --sdv-border-parchment:    calc(var(--sdv-slice-parchment) * var(--sdv-px));
+  --sdv-border-button:       calc(var(--sdv-slice-button) * var(--sdv-px));
+  --sdv-border-slot:         calc(var(--sdv-slice-slot) * var(--sdv-px));
+  --sdv-border-input:        calc(var(--sdv-slice-input) * var(--sdv-px));
+
+  /* Spacing Scale (strict multiples of --sdv-px) */
+  --sdv-space-0:             0px;
+  --sdv-space-1:             calc(2 * var(--sdv-px));  /* 6px @ 3x */
+  --sdv-space-2:             calc(4 * var(--sdv-px));  /* 12px @ 3x */
+  --sdv-space-3:             calc(6 * var(--sdv-px));  /* 18px @ 3x */
+  --sdv-space-4:             calc(8 * var(--sdv-px));  /* 24px @ 3x */
+  --sdv-space-5:             calc(12 * var(--sdv-px)); /* 36px @ 3x */
+  --sdv-space-6:             calc(16 * var(--sdv-px)); /* 48px @ 3x */
+
+  /* Layout Offsets (from reference screenshots) */
+  --sdv-gutter-external:     calc(3 * var(--sdv-px));  /* External Close X & scrollbar gap */
+  --sdv-tab-offset-x:        calc(6 * var(--sdv-px));  /* Tab strip inset from panel left */
+  --sdv-tab-active-drop:     calc(2 * var(--sdv-px));  /* Active tab drop merging into top border */
+  --sdv-slot-size:           calc(16 * var(--sdv-px)); /* 48px @ 3x (classic 16x16 slot) */
+  --sdv-slot-gap:            calc(1 * var(--sdv-px));  /* Tight 1 art-px inventory gap */
+  --sdv-press-offset:        calc(1 * var(--sdv-px));  /* Crisp downward shift when pressed */
+
+  /* Typography Families & Scale (integer pixel multiples, VI-friendly line-height) */
+  --sdv-font-display:        'Handjet', 'VT323', monospace;
+  --sdv-font-body:           'VT323', 'ArkPixel', monospace;
+  --sdv-font-ui:             'ArkPixel', 'VT323', sans-serif;
+  --sdv-font-micro:          'Tiny5', 'ArkPixel', monospace;
+
+  --sdv-text-xs:             12px; /* Tiny5 / ArkPixel 1x (badges, counters) */
+  --sdv-text-sm:             16px; /* UI labels, tooltips */
+  --sdv-text-md:             22px; /* VT323 body & inputs (native crisp height) */
+  --sdv-text-lg:             26px; /* Dialogue text & section headings */
+  --sdv-text-xl:             34px; /* Handjet panel headers */
+  --sdv-text-2xl:            44px; /* Handjet wooden banners */
+
+  --sdv-leading-tight:       1.15;
+  --sdv-leading-ui:          1.35;
+  --sdv-leading-body:        1.45; /* Extra breathing room for stacked VI diacritics */
+
+  /* Z-Index Layers */
+  --sdv-z-base:              1;
+  --sdv-z-tab-inactive:      5;
+  --sdv-z-panel:             10;
+  --sdv-z-tab-active:        15;
+  --sdv-z-hud:               30;
+  --sdv-z-modal:             50;
+  --sdv-z-tooltip:           70;
+
+  /* Custom Pixel Cursors (original PNGs wired in Phase 3; safe fallbacks now) */
+  --sdv-cursor-default:      default;
+  --sdv-cursor-pointer:      pointer;
+
+  /* Snappy Pixel Motion (zero smooth ease blur on discrete shifts) */
+  --sdv-transition-instant:  0ms;
+  --sdv-transition-step:     80ms steps(2, end);
+}
+
+/* Integer Scale Presets */
+[data-sdv-scale="2"] { --sdv-scale: 2; }
+[data-sdv-scale="3"] { --sdv-scale: 3; }
+[data-sdv-scale="4"] { --sdv-scale: 4; }

@@ -1,150 +1,157 @@
 {% extends "base.html" %}
-{% block title %}Report {{ report.id }}: SlopTotal{% endblock %}
-{% block meta_description %}AI detection report {{ report.id }}, analysed with {{ report.engines_total }} engines.{% endblock %}
+{% block title %}Báo cáo {{ report.id }} — Slop-Check 9000{% endblock %}
+{% block meta_description %}Báo cáo kiểm tra AI {{ report.id }} với {{ report.engines_total }} bộ kiểm tra.{% endblock %}
 {% block content %}
-<div class="band report-band">
-    <div class="measure">
-        <div class="report-head">
-            <div>
-                <h1>Report</h1>
-                <p class="report-status" aria-live="polite">
-                    <span class="report-status__dot is-live" id="status-dot" aria-hidden="true"></span>
-                    <span id="status-label">Scanning&hellip;</span>
-                    <span>&middot; <span id="report-date" data-created="{{ report.created_at.isoformat() }}"></span></span>
-                </p>
-                <p class="report-wait" id="report-wait" hidden>
-                    <span id="elapsed" aria-hidden="true"></span>
-                    <span id="wait-note" aria-live="polite"></span>
-                </p>
-            </div>
-            <div class="report-head__actions">
-                <button type="button" class="st-btn st-btn--secondary" id="copy-btn">Copy link</button>
-                <a class="st-btn st-btn--ghost" href="/api/report/{{ report.id }}" download="sloptotal-{{ report.id }}.json">Download JSON</a>
-                <a href="/" class="st-btn st-btn--primary">New scan</a>
-            </div>
-        </div>
+<section class="sdv-9slice sdv-frame-wood sdv-panel sc-report-head">
+    <div>
+        <h1 class="sdv-title">Báo cáo #{{ report.id }}</h1>
+        <p class="sc-status-row" aria-live="polite">
+            <span class="sc-dot is-live" id="status-dot" aria-hidden="true"></span>
+            <span id="status-label">Đang quét…</span>
+            <span>· <span id="report-date" data-created="{{ report.created_at.isoformat() }}"></span></span>
+            <span id="report-wait" hidden>· <span id="elapsed" aria-hidden="true"></span> <span id="wait-note" aria-live="polite"></span></span>
+        </p>
     </div>
-</div>
+    <div class="sc-actions">
+        <button type="button" class="sdv-9slice sdv-frame-btn sdv-btn sdv-btn--bold" id="copy-btn">Sao chép link</button>
+        <a class="sdv-9slice sdv-frame-btn sdv-btn sdv-btn--bold" href="/api/report/{{ report.id }}" download="slopcheck-{{ report.id }}.json">Tải JSON</a>
+        <a href="/" class="sdv-9slice sdv-frame-btn-amber sdv-btn sdv-btn--bold">Quét mới</a>
+    </div>
+</section>
 
-<div class="measure report">
-    <section class="st-panel">
-        <div class="st-readout">
-            <div class="st-readout__head">
-                <div class="st-readout__score">
-                    <span class="st-readout__value" id="score-value">…</span>
-                    <span class="st-readout__max">/ 100</span>
-                </div>
-                <span class="st-verdict" id="verdict" hidden></span>
+<section class="sdv-9slice sdv-frame-wood sdv-panel sc-section">
+    <div class="sc-readout">
+        <div class="sdv-9slice sdv-frame-slot sc-score-slot">
+            <span class="sc-score-num" id="score-value">…</span>
+            <span class="sc-score-max">/ 100</span>
+        </div>
+        <div class="sc-readout__info">
+            <div class="sc-verdict-row">
+                <span class="sdv-tag sdv-tag--neutral" id="verdict" hidden></span>
+                <span class="sdv-tag sdv-tag--blue" id="progress-pill">0 / {{ report.engines_total }} engine</span>
             </div>
-            <div class="st-scale" id="scale" style="--score: 0" aria-hidden="true">
-                <div class="st-scale__track">
-                    <span class="st-scale__band st-scale__band--clean"></span>
-                    <span class="st-scale__band st-scale__band--low"></span>
-                    <span class="st-scale__band st-scale__band--suspicious"></span>
-                    <span class="st-scale__band st-scale__band--likely"></span>
-                    <span class="st-scale__band st-scale__band--slop"></span>
-                    <span class="st-scale__marker"></span>
+
+            <div class="sc-scale" id="scale" style="--score: 0" aria-hidden="true">
+                <div class="sc-scale__track">
+                    <span class="sc-scale__band sc-scale__band--clean"></span>
+                    <span class="sc-scale__band sc-scale__band--low"></span>
+                    <span class="sc-scale__band sc-scale__band--suspicious"></span>
+                    <span class="sc-scale__band sc-scale__band--likely"></span>
+                    <span class="sc-scale__band sc-scale__band--slop"></span>
+                    <span class="sc-scale__marker"></span>
                 </div>
-                <div class="st-scale__ticks">
-                    <span style="inset-inline-start: 0%">0</span>
-                    {% for b in bands %}<span style="inset-inline-start: {{ b }}%">{{ b|int }}</span>{% endfor %}
-                    <span style="inset-inline-start: 100%">100</span>
+                <div class="sc-scale__ticks">
+                    <span style="left: 0%">0</span>
+                    {% for b in bands %}<span style="left: {{ b }}%">{{ b|int }}</span>{% endfor %}
+                    <span style="left: 100%">100</span>
                 </div>
             </div>
-            <p class="st-readout__summary" id="summary">0 of {{ report.engines_total }} engines finished.</p>
-            <ul class="st-readout__facts">
-                <li><b>{{ "{:,}".format(report.word_count) }}</b> word{{ "" if report.word_count == 1 else "s" }}</li>
-                {% if report.source_type == "url" %}<li class="report-source">{{ report.source }}</li>{% else %}<li>Pasted text</li>{% endif %}
+
+            <p class="sdv-body-text" id="summary">Đã xong 0 / {{ report.engines_total }} engine.</p>
+
+            <ul class="sc-facts">
+                <li><b>{{ "{:,}".format(report.word_count) }}</b> từ</li>
+                {% if report.source_type == "url" %}
+                <li>Nguồn: <b>{{ report.source }}</b></li>
+                {% else %}
+                <li>Văn bản dán trực tiếp</li>
+                {% endif %}
                 {% if report.language != "other" %}
-                <li>Language: <b>{{ report.language }}</b></li>
+                <li>Ngôn ngữ: <b>{{ report.language }}</b></li>
                 {% endif %}
             </ul>
         </div>
-    </section>
-
-    <div class="star-note" id="star-note" hidden>
-        <p class="star-note__text">SlopTotal is free and open source. If it helps you, a star helps others find it.</p>
-        <a class="st-btn st-btn--secondary star-note__star" id="star-note-star" href="https://github.com/pablocaeg/sloptotal" target="_blank" rel="noopener"><span aria-hidden="true">&#9733;</span> Star</a>
-        <button type="button" class="star-note__close" id="star-note-close" aria-label="Dismiss">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></svg>
-        </button>
     </div>
+</section>
 
-    {% if notes %}
-    <div class="report-notes">
-        {% for note in notes %}
-        <div class="st-notice st-notice--warn">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7.25"/><path d="M10 9v4.5M10 6.25v.01"/></svg>
-            <div>{{ note }}</div>
-        </div>
-        {% endfor %}
+{% if notes %}
+<div class="sc-section">
+    {% for note in notes %}
+    <div class="sc-notice">
+        <span class="sdv-tag sdv-tag--gold sc-notice__tag">LƯU Ý</span>
+        <div>{{ note }}</div>
     </div>
-    {% endif %}
-
-    <section class="st-panel feedback" id="feedback" aria-labelledby="feedback-title" hidden>
-        <h2 class="feedback__title" id="feedback-title">Who actually wrote this text?</h2>
-        <p class="feedback__body">Your answer is saved on this server with the engine scores, never with your text, and shows where the engines go wrong.</p>
-        <div class="feedback__row">
-            <button type="button" class="st-btn st-btn--secondary" data-label="human" aria-pressed="false">A person</button>
-            <button type="button" class="st-btn st-btn--secondary" data-label="ai" aria-pressed="false">AI</button>
-            <button type="button" class="st-btn st-btn--secondary" data-label="mixed" aria-pressed="false">AI, edited by a person</button>
-            <button type="button" class="st-btn st-btn--secondary" data-label="unsure" aria-pressed="false">Not sure</button>
-        </div>
-        <p class="feedback__body" id="feedback-status" aria-live="polite"></p>
-        <p class="feedback__star">Free and open source. <a href="https://github.com/pablocaeg/sloptotal" target="_blank" rel="noopener"><span aria-hidden="true">★</span> Star SlopTotal on GitHub</a></p>
-    </section>
-
-    {% if report.source_type == "url" %}
-    <section class="st-panel site-result" id="site-check" data-url="{{ report.source }}" aria-labelledby="site-heading" hidden>
-        <h2 class="report-section__title" id="site-heading">Website builder</h2>
-        <p class="site-result__verdict" id="site-verdict"></p>
-        <ul class="site-result__evidence" id="site-evidence"></ul>
-        <p class="site-result__note">Evidence, not a probability: finding no marker does not mean the site was built by hand.</p>
-    </section>
-    {% endif %}
-
-    <section class="report-section" aria-labelledby="breakdown-heading">
-        <div class="report-section__head">
-            <h2 id="breakdown-heading">Every engine's score</h2>
-            <span class="report-section__count" id="progress">0 / {{ report.engines_total }}</span>
-        </div>
-        <div class="st-panel st-panel--flush">
-            <table class="st-engines">
-                <thead>
-                    <tr>
-                        <th scope="col">Engine</th>
-                        <th scope="col" class="st-engine__family">Method</th>
-                        <th scope="col">AI likelihood</th>
-                        <th scope="col" style="text-align: end">Score</th>
-                    </tr>
-                </thead>
-                <tbody id="engine-rows">
-                    {% for eng in engines %}
-                    <tr id="row-{{ eng.key }}" data-score="-1">
-                        <td>
-                            {% if eng.url %}<a class="st-engine__name report-engine-link" href="{{ eng.url }}" target="_blank" rel="noopener noreferrer">{{ eng.name }}</a>{% else %}<span class="st-engine__name">{{ eng.name }}</span>{% endif %}
-                            <span class="st-engine__model">{{ eng.description }}</span>
-                        </td>
-                        <td class="st-engine__family">{{ eng.engine_type }}</td>
-                        <td style="width: 38%"><span class="st-engine__bar" id="bar-{{ eng.key }}" style="--v: 0"><i></i></span></td>
-                        <td class="st-engine__score st-engine__pending" id="score-{{ eng.key }}">Waiting</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </section>
-
-    <section class="report-section">
-        <details class="report-text">
-            <summary>
-                <h2>The analysed text</h2>
-                <span class="report-section__count">{{ "{:,}".format(report.word_count) }} words</span>
-            </summary>
-            <div class="report-text__body">{{ report.text_excerpt }}</div>
-        </details>
-    </section>
+    {% endfor %}
 </div>
+{% endif %}
+
+{% if report.source_type == "url" %}
+<section class="sdv-9slice sdv-frame-parchment sdv-panel sc-section" id="site-check" data-url="{{ report.source }}" aria-labelledby="site-heading" hidden>
+    <h2 class="sdv-title" id="site-heading">Dấu vết Website Builder</h2>
+    <p class="sdv-body-text" id="site-verdict" style="font-weight:700;margin-top:6px;"></p>
+    <ul class="sc-evidence-list" id="site-evidence"></ul>
+    <p class="sc-field__hint">Đây là bằng chứng dấu vết, không phải xác suất.</p>
+</section>
+{% endif %}
+
+<section class="sdv-9slice sdv-frame-wood sdv-panel sc-section" id="heatmap-section" aria-labelledby="heatmap-heading">
+    <div class="sc-history-head">
+        <div>
+            <h2 class="sdv-title" id="heatmap-heading">Heatmap theo từng đoạn văn</h2>
+            <p class="sc-meta" id="heatmap-status">Chấm điểm riêng từng đoạn để xem đoạn nào mang tín hiệu AI cao nhất.</p>
+        </div>
+        <button type="button" class="sdv-9slice sdv-frame-btn-amber sdv-btn sdv-btn--bold" id="heatmap-btn">Chạy Heatmap</button>
+    </div>
+    <div id="heatmap-list" class="sc-heatmap-list" hidden></div>
+</section>
+
+<section class="sdv-9slice sdv-frame-wood sdv-panel sc-section" aria-labelledby="breakdown-heading">
+    <div class="sc-history-head">
+        <h2 class="sdv-title" id="breakdown-heading">Điểm chi tiết từng engine</h2>
+        <span class="sdv-tag sdv-tag--neutral" id="progress">0 / {{ report.engines_total }}</span>
+    </div>
+    <div class="sdv-subcard sc-table-wrap">
+        <table class="sc-table">
+            <thead>
+                <tr>
+                    <th scope="col">Bộ kiểm tra</th>
+                    <th scope="col" class="sc-hide-sm">Nhóm</th>
+                    <th scope="col">Khả năng AI</th>
+                    <th scope="col" style="text-align: right;">Điểm</th>
+                </tr>
+            </thead>
+            <tbody id="engine-rows">
+                {% for eng in engines %}
+                <tr id="row-{{ eng.key }}" data-score="-1">
+                    <td>
+                        {% if eng.url %}<a class="sc-engine__name" href="{{ eng.url }}" target="_blank" rel="noopener noreferrer">{{ eng.name }}</a>{% else %}<span class="sc-engine__name">{{ eng.name }}</span>{% endif %}
+                        <span class="sc-engine__desc">{{ eng.description }}</span>
+                    </td>
+                    <td class="sc-hide-sm"><span class="sdv-tag sdv-tag--neutral">{{ eng.engine_type }}</span></td>
+                    <td class="sc-engine__bar-wrap" style="width: 34%;">
+                        <span class="sc-engine__bar" id="bar-{{ eng.key }}" style="--v: 0"><i></i></span>
+                    </td>
+                    <td class="sc-engine__score is-pending" id="score-{{ eng.key }}">Đang chờ</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="sdv-9slice sdv-frame-wood sdv-panel sc-section" id="feedback" aria-labelledby="feedback-title" hidden>
+    <h2 class="sdv-title" id="feedback-title">Ghi chú kết quả thực tế (tùy chọn)</h2>
+    <p class="sdv-body-text" style="margin-top:6px;">Lưu nhãn cục bộ vào cơ sở dữ liệu máy bạn để theo dõi engine nào hay đoán nhầm.</p>
+    <div class="sc-feedback-row">
+        <button type="button" class="sdv-9slice sdv-frame-btn sdv-btn sdv-btn--bold" data-label="human" aria-pressed="false">Người viết</button>
+        <button type="button" class="sdv-9slice sdv-frame-btn sdv-btn sdv-btn--bold" data-label="ai" aria-pressed="false">AI viết</button>
+        <button type="button" class="sdv-9slice sdv-frame-btn sdv-btn sdv-btn--bold" data-label="mixed" aria-pressed="false">AI + người sửa</button>
+        <button type="button" class="sdv-9slice sdv-frame-btn sdv-btn sdv-btn--bold" data-label="unsure" aria-pressed="false">Không chắc</button>
+    </div>
+    <p class="sc-meta" id="feedback-status" aria-live="polite"></p>
+</section>
+
+<section class="sc-section">
+    <details class="sdv-9slice sdv-frame-wood sdv-panel sc-details" id="excerpt-details">
+        <summary>
+            <span>Văn bản đã phân tích</span>
+            <span class="sdv-tag sdv-tag--neutral">{{ "{:,}".format(report.word_count) }} từ</span>
+        </summary>
+        <div class="sc-details__content sdv-subcard">
+            <div class="sc-excerpt" id="analyzed-text-body">{{ report.text_excerpt }}</div>
+        </div>
+    </details>
+</section>
 
 <div id="report-data" hidden
      data-report-id="{{ report.id }}"

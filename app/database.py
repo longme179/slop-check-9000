@@ -591,6 +591,17 @@ async def get_recent_reports(limit: int = 10) -> list[AnalysisReport]:
     return reports
 
 
+async def delete_report(report_id: str) -> bool:
+    """Delete a report (and its cascaded engine_results) by ID."""
+    if not report_id or len(report_id) > 12 or not report_id.isalnum():
+        return False
+    async with get_db() as db:
+        await db.execute("DELETE FROM engine_results WHERE report_id = ?", (report_id,))
+        cursor = await db.execute("DELETE FROM reports WHERE id = ?", (report_id,))
+        await db.commit()
+        return cursor.rowcount > 0
+
+
 async def update_report_score(
     report_id: str,
     overall_score: float,

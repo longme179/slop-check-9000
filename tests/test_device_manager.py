@@ -72,3 +72,16 @@ def test_gpu_inference_guard_returns_lock_only_for_cuda():
     )
     with device_manager.gpu_inference_guard(torch.device("cpu")):
         pass
+
+
+def test_get_vram_status_and_unload_on_cpu(monkeypatch):
+    monkeypatch.setattr(device_manager, "get_device", lambda: "cpu")
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    status = device_manager.get_vram_status()
+    assert status["device"] == "cpu"
+    assert status["dtype"] == "float32"
+
+    res = device_manager.unload_all_models()
+    assert res["sleeping"] is True
+    assert res["unloaded"] >= 0
+

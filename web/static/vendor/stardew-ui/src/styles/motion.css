@@ -1,0 +1,247 @@
+/* ==========================================================================
+   Stardew UI v2.0 — Optional Crisp Stepped Pixel-Art Motion & Spritesheets
+   100% Pure CSS | Zero JS Runtime | Zero Blur | Honors prefers-reduced-motion
+   Depends on: tokens.css, nine-slice.css, components.css
+   ========================================================================== */
+
+@keyframes sdv-step-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sdv-toast-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@keyframes sdv-idle-float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes sdv-gold-outline-breathe {
+  0%, 100% {
+    outline-color: var(--sdv-gold-bright);
+  }
+  50% {
+    outline-color: var(--sdv-parchment-highlight);
+  }
+}
+
+/* Energy bar pixel sheen: rests off-left ~76%, glides across in 10 crisp steps */
+@keyframes sdv-bar-sheen {
+  0%, 76% {
+    background-position: -45% 0;
+  }
+  100% {
+    background-position: 145% 0;
+  }
+}
+
+/* Explicit % stops + steps(1, end) prevent subpixel drift across 2x/3x/4x */
+@keyframes sdv-sheet-4-loop {
+  0%   { background-position: 0% 0; }
+  25%  { background-position: 33.3333% 0; }
+  50%  { background-position: 66.6667% 0; }
+  75%  { background-position: 100% 0; }
+  100% { background-position: 0% 0; }
+}
+
+@keyframes sdv-sheet-4-idle {
+  0%, 74% { background-position: 0% 0; }
+  80%     { background-position: 33.3333% 0; }
+  86%     { background-position: 66.6667% 0; }
+  92%     { background-position: 100% 0; }
+  100%    { background-position: 0% 0; }
+}
+
+@keyframes sdv-coin-spin-idle {
+  0%, 78% { background-position: 0% 0; }
+  82%     { background-position: 20% 0; }
+  85.5%   { background-position: 40% 0; }
+  89%     { background-position: 60% 0; }
+  92.5%   { background-position: 80% 0; }
+  96%     { background-position: 100% 0; }
+  100%    { background-position: 0% 0; }
+}
+
+@keyframes sdv-coin-spin-hover {
+  0%      { background-position: 0% 0; }
+  16.66%  { background-position: 20% 0; }
+  33.33%  { background-position: 40% 0; }
+  50%     { background-position: 60% 0; }
+  66.66%  { background-position: 80% 0; }
+  83.33%  { background-position: 100% 0; }
+  100%    { background-position: 0% 0; }
+}
+
+/* GPU-composited, print-safe 6-frame sprite stage (exact integer px translation, zero drift) */
+@keyframes sdv-sprite-6-live {
+  0%      { transform: translateX(0); }
+  16.66%  { transform: translateX(calc(-1 * var(--sdv-sprite-size))); }
+  33.33%  { transform: translateX(calc(-2 * var(--sdv-sprite-size))); }
+  50%     { transform: translateX(calc(-3 * var(--sdv-sprite-size))); }
+  66.66%  { transform: translateX(calc(-4 * var(--sdv-sprite-size))); }
+  83.33%  { transform: translateX(calc(-5 * var(--sdv-sprite-size))); }
+  100%    { transform: translateX(0); }
+}
+
+@keyframes sdv-sprite-6-glint {
+  0%, 52% { transform: translateX(0); }
+  61%     { transform: translateX(calc(-1 * var(--sdv-sprite-size))); }
+  70%     { transform: translateX(calc(-2 * var(--sdv-sprite-size))); }
+  79%     { transform: translateX(calc(-3 * var(--sdv-sprite-size))); }
+  88%     { transform: translateX(calc(-4 * var(--sdv-sprite-size))); }
+  95%     { transform: translateX(calc(-5 * var(--sdv-sprite-size))); }
+  100%    { transform: translateX(0); }
+}
+
+/* 1. Automatic 2-step Pop Entrances for Panels, Modals, Toasts & Checkmarks */
+.sdv-tabpanel:not([hidden]),
+.sdv-modal-backdrop:not([hidden]) .sdv-modal {
+  animation: sdv-step-pop 90ms steps(2, end);
+}
+
+.sdv-toast:not([hidden]) {
+  animation: sdv-toast-pop 90ms steps(2, end);
+}
+
+.sdv-checkbox input:checked + .sdv-checkbox__box .sdv-checkbox__mark {
+  animation: sdv-step-pop 90ms steps(2, end);
+}
+
+/* 2. Opt-In Utility Classes for Idle Micro-Motion */
+.sdv-idle-float {
+  animation: sdv-idle-float 3.2s steps(2, end) infinite;
+}
+
+.sdv-outline-breathe {
+  outline: var(--sdv-px) solid var(--sdv-gold-bright);
+  outline-offset: var(--sdv-px);
+  animation: sdv-gold-outline-breathe 2.8s steps(2, end) infinite;
+}
+
+/* Energy Bar Sheen: clip-path: inset(0) avoids border-image clipping bugs */
+.sdv-progress--sheen .sdv-progress__fill:not([data-empty="true"]) {
+  position: relative;
+  clip-path: inset(0);
+}
+
+.sdv-progress--sheen .sdv-progress__fill:not([data-empty="true"])::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--sdv-px)) calc(-2 * var(--sdv-px));
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 240, 186, 0.42) 40%,
+    rgba(255, 240, 186, 0.42) 60%,
+    transparent 100%
+  );
+  background-size: 32% 100%;
+  background-repeat: no-repeat;
+  background-position: -45% 0;
+  pointer-events: none;
+  animation: sdv-bar-sheen 4.6s steps(10, end) infinite;
+}
+
+/* 3. Animated Frame-by-Frame Pixel Spritesheet Icons (compiled via pixelsrc) */
+.sdv-icon--coin-spin {
+  background-image: url('../../assets/ui/icon-coin-sheet.png');
+  background-size: 600% 100%;
+  background-position: 0% 0;
+  animation: sdv-coin-spin-idle 4.8s steps(1, end) infinite;
+}
+
+.sdv-btn:hover .sdv-icon--coin-spin,
+.sdv-icon--coin-spin:hover {
+  animation: sdv-coin-spin-hover 0.65s steps(1, end) infinite;
+}
+
+.sdv-icon--star-twinkle {
+  background-image: url('../../assets/ui/icon-star-sheet.png');
+  background-size: 400% 100%;
+  background-position: 0% 0;
+  animation: sdv-sheet-4-idle 3.8s steps(1, end) infinite;
+}
+
+.sdv-btn:hover .sdv-icon--star-twinkle,
+.sdv-icon--star-twinkle:hover {
+  animation: sdv-sheet-4-loop 0.65s steps(1, end) infinite;
+}
+
+.sdv-icon--sound-wave {
+  width: 32px;
+  height: 32px;
+  background-image: url('../../assets/ui/icon-sound-on-sheet.png');
+  background-size: 400% 100%;
+  background-position: 0% 0;
+  animation: sdv-sheet-4-loop 1.05s steps(1, end) infinite;
+}
+
+/* 3B. Print-Safe GPU Sprite Stage for 24x24 (or custom native) 6-frame hero items */
+.sdv-sprite-stage {
+  --sdv-sprite-size: calc(var(--sdv-sprite-native, 24px) * var(--sdv-scale));
+  width: var(--sdv-sprite-size);
+  height: var(--sdv-sprite-size);
+  overflow: hidden;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.sdv-sprite-strip {
+  width: calc(var(--sdv-sprite-frames, 6) * var(--sdv-sprite-size));
+  height: var(--sdv-sprite-size);
+  max-width: none;
+  display: block;
+}
+
+.sdv-sprite-stage[data-sdv-rhythm="live"] .sdv-sprite-strip {
+  animation: sdv-sprite-6-live 1.38s steps(1, end) infinite;
+}
+
+.sdv-sprite-stage[data-sdv-rhythm="glint"] .sdv-sprite-strip {
+  animation: sdv-sprite-6-glint 3.2s steps(1, end) infinite;
+}
+
+.sdv-sprite-stage:hover .sdv-sprite-strip {
+  animation: sdv-sprite-6-live 0.72s steps(1, end) infinite;
+}
+
+/* 4. Accessibility: Lock all spritesheets to Frame 0 & halt motion automatically */
+@media (prefers-reduced-motion: reduce) {
+  .sdv-progress--sheen .sdv-progress__fill::after {
+    display: none !important;
+  }
+  .sdv-sprite-strip {
+    transform: translateX(0) !important;
+  }
+  .sdv-icon--coin-spin,
+  .sdv-icon--star-twinkle,
+  .sdv-icon--sound-wave {
+    background-position: 0% 0 !important;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

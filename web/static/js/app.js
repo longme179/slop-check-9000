@@ -4,80 +4,85 @@
 
     var SAMPLE = "In today’s fast-paced digital landscape, effective communication has never been more important. Whether you are collaborating with a remote team or engaging with customers across the globe, the ability to convey ideas clearly can make all the difference. Moreover, clear communication fosters trust, enhances productivity, and ultimately drives success. By embracing best practices such as active listening, concise messaging, and regular feedback, organizations can unlock their full potential. In conclusion, investing in communication skills is not just a nice-to-have; it is a strategic imperative that empowers individuals and teams to thrive in an ever-evolving world.";
     var SHORT_WORDS = 80;
-    var SUBMIT = { text: "Analyse text", document: "Analyse text", url: "Analyse page", site: "Check website" };
+    var SUBMIT = {
+        text: "Phân tích văn bản",
+        document: "Chọn tệp để đọc",
+        url: "Phân tích trang web",
+        site: "Kiểm tra website",
+    };
 
     var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"][data-tab]'));
     var textInput = document.getElementById("text-input");
     var urlInput = document.getElementById("url-input");
     var siteInput = document.getElementById("site-input");
+    var fastCheckbox = document.getElementById("fast-mode");
+    var fastWrap = document.getElementById("fast-toggle-wrap");
+    var toolbar = document.getElementById("form-toolbar");
     var meta = document.getElementById("tool-meta");
     var submit = document.getElementById("submit-btn");
     var sampleBtn = document.getElementById("sample-btn");
     var current = "text";
     var queueAbort = null;
 
-    // ---- Tabs (arrow keys move between them, as in the WAI-ARIA pattern) ----
     function selectTab(name, focus) {
         current = name;
         tabs.forEach(function (tab) {
             var on = tab.dataset.tab === name;
             tab.setAttribute("aria-selected", on ? "true" : "false");
             tab.tabIndex = on ? 0 : -1;
-            document.getElementById(tab.getAttribute("aria-controls")).hidden = !on;
+            var panel = document.getElementById(tab.getAttribute("aria-controls"));
+            if (panel) panel.hidden = !on;
             if (on && focus) tab.focus();
         });
-        // Only the active field is submitted.
         urlInput.disabled = name !== "url";
         textInput.disabled = name !== "text";
-        submit.textContent = SUBMIT[name];
+        if (toolbar) toolbar.hidden = name === "history";
+        if (SUBMIT[name]) submit.textContent = SUBMIT[name];
         sampleBtn.hidden = name !== "text";
+        if (fastWrap) fastWrap.hidden = name !== "text" && name !== "url";
         hideNotice();
         updateMeta();
+        if (name === "history") loadHistory();
     }
+
     tabs.forEach(function (tab, i) {
-        tab.addEventListener("click", function () { selectTab(tab.dataset.tab, false); });
+        tab.addEventListener("click", function () {
+            selectTab(tab.dataset.tab, false);
+        });
         tab.addEventListener("keydown", function (e) {
-            var next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
-            if (next === undefined) return;
-            e.preventDefault();
-            selectTab(tabs[(next + tabs.length) % tabs.length].dataset.tab, true);
+            if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                var dir = e.key === "ArrowRight" ? 1 : -1;
+                var next = tabs[(i + dir + tabs.length) % tabs.length];
+                selectTab(next.dataset.tab, false);
+            }
         });
     });
 
-    // ---- Word count ----
     function countWords(text) {
-        // CJK and Thai have no spaces: count their characters one by one.
         var dense = (text.match(/[぀-ヿ㐀-鿿가-힯฀-๿]/g) || []).length;
         var spaced = text.replace(/[぀-ヿ㐀-鿿가-힯฀-๿]/g, " ").trim();
         return dense + (spaced ? spaced.split(/\s+/).length : 0);
     }
+
     function updateMeta() {
-        if (current !== "text") { meta.textContent = ""; return; }
+        if (current !== "text") {
+            meta.textContent = "";
+            return;
+        }
         var n = countWords(textInput.value);
-        meta.textContent = n === 0 ? "Paste at least 80 words for a reliable score."
-            : n.toLocaleString() + (n === 1 ? " word" : " words") + (n < SHORT_WORDS ? ". Under 80 words the score is a weak signal." : "");
+        meta.textContent = n === 0
+            ? "Dán tối thiểu 80 từ để điểm tin cậy hơn (nhấn Ctrl+Enter để quét nhanh)."
+            : n.toLocaleString("vi-VN") + " từ" + (n < SHORT_WORDS ? " — dưới 80 từ điểm chỉ là tín hiệu yếu." : ".");
     }
-    // The text box grows a ruled line at a time (6 to 12 lines), so the last
-    // line is never cut in half.
-    function fitText() {
-        var cs = getComputedStyle(textInput);
-        var line = parseFloat(cs.lineHeight) || 30;
-        var pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
-        var borders = parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
-        textInput.style.height = "auto";
-        var lines = Math.min(12, Math.max(6, Math.ceil((textInput.scrollHeight - pad) / line)));
-        textInput.style.height = lines * line + pad + borders + "px";
-    }
-    textInput.addEventListener("input", function () { updateMeta(); fitText(); });
+
+    textInput.addEventListener("input", updateMeta);
 
     sampleBtn.addEventListener("click", function () {
         textInput.value = SAMPLE;
         updateMeta();
-        fitText();
         textInput.focus();
     });
 
-    // Ctrl+Enter or Cmd+Enter submits from any field.
     form.addEventListener("keydown", function (e) {
         if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
             e.preventDefault();
@@ -85,27 +90,29 @@
         }
     });
 
-    // ---- Notices ----
     var notice = document.getElementById("tool-notice");
     function showNotice(message) {
         document.getElementById("tool-notice-text").textContent = message;
         notice.hidden = false;
     }
-    function hideNotice() { notice.hidden = true; }
+    function hideNotice() {
+        notice.hidden = true;
+    }
 
     function busy(on) {
         submit.disabled = on;
         submit.setAttribute("aria-busy", on ? "true" : "false");
     }
 
-    // ---- Documents: extract the text on the server, then show it in the Text tab ----
+    // ---- Document upload ----
     var fileInput = document.getElementById("file-input");
     var drop = document.getElementById("drop-zone");
     var uploadStatus = document.getElementById("upload-status");
     var TYPES_HINT = uploadStatus.textContent;
+
     function readFile(file) {
         if (!file) return;
-        uploadStatus.textContent = "Reading " + file.name + "…";
+        uploadStatus.textContent = "Đang đọc " + file.name + "…";
         var body = new FormData();
         body.append("file", file);
         fetch("/api/extract", { method: "POST", body: body })
@@ -115,15 +122,16 @@
                 uploadStatus.textContent = TYPES_HINT;
                 textInput.value = res.d.text;
                 selectTab("text", false);
-                meta.textContent = "Loaded " + file.name + ". Check the text, then analyse it.";
+                meta.textContent = "Đã trích xuất " + file.name + " (" + countWords(res.d.text).toLocaleString("vi-VN") + " từ). Kiểm tra rồi bấm Phân tích.";
                 textInput.focus();
             })
             .catch(function (err) {
                 uploadStatus.textContent = TYPES_HINT;
-                showNotice((err && err.message) || "That file could not be read. Use a .pdf, .docx, .txt or .md file under 10 MB.");
+                showNotice((err && err.message) || "Không đọc được tệp này. Hãy dùng .pdf, .docx, .txt hoặc .md dưới 10 MB.");
             })
             .finally(function () { fileInput.value = ""; });
     }
+
     fileInput.addEventListener("change", function () { readFile(fileInput.files && fileInput.files[0]); });
     ["dragenter", "dragover"].forEach(function (type) {
         drop.addEventListener(type, function (e) { e.preventDefault(); drop.classList.add("is-dragging"); });
@@ -143,13 +151,21 @@
         if (current === "document") { fileInput.click(); return; }
         if (current === "site") { runSiteCheck(siteInput.value.trim()); return; }
 
-        var body = {};
+        var body = { fast: Boolean(fastCheckbox && fastCheckbox.checked) };
         if (current === "url") {
             var url = urlInput.value.trim();
-            if (!/^https?:\/\/\S+\.\S+/.test(url)) { showNotice("Enter the address of a page, starting with https://"); urlInput.focus(); return; }
+            if (!/^https?:\/\/\S+\.\S+/.test(url)) {
+                showNotice("Hãy nhập địa chỉ trang web bắt đầu bằng http:// hoặc https://");
+                urlInput.focus();
+                return;
+            }
             body.url = url;
         } else {
-            if (!textInput.value.trim()) { showNotice("Paste some text to analyse."); textInput.focus(); return; }
+            if (!textInput.value.trim()) {
+                showNotice("Hãy dán văn bản cần phân tích.");
+                textInput.focus();
+                return;
+            }
             body.text = textInput.value.trim();
         }
 
@@ -165,52 +181,27 @@
                 return resp.json().then(function (data) {
                     if (resp.status === 200) { window.location.href = "/report/" + data.report_id; return; }
                     if (resp.status === 202) { showQueue(data); pollQueue(data.ticket_id); return; }
-                    showNotice(data.error || "Something went wrong. Please try again.");
+                    showNotice(data.error || "Có lỗi xảy ra. Vui lòng thử lại.");
                     busy(false);
                 });
             })
             .catch(function (err) {
                 if (err.name === "AbortError") return;
-                showNotice("Could not reach the server. Is it running?");
+                showNotice("Không thể kết nối tới server cục bộ. Server đã bật chưa?");
                 busy(false);
             });
     });
 
-    // ---- Queue ----
+    // ---- Queue Modal (uses stardew-ui openSdvModal/closeSdvModal) ----
     var overlay = document.getElementById("queue-overlay");
-    // The dialog is inside <main>, so <main> itself stays active. inert on the
-    // rest of the page keeps keyboard and screen-reader focus off the controls behind it.
-    function setBackgroundInert(inert) {
-        var nodes = [];
-        var header = document.querySelector("header");
-        var footer = document.querySelector("footer");
-        if (header) nodes.push(header);
-        if (footer) nodes.push(footer);
-        var main = document.querySelector("main");
-        if (main) {
-            Array.prototype.forEach.call(main.children, function (child) {
-                if (child !== overlay) nodes.push(child);
-            });
-        }
-        nodes.forEach(function (el) { el.toggleAttribute("inert", inert); });
-    }
-    function queueFocusables() {
-        var card = overlay.querySelector(".queue-card");
-        if (!card) return [];
-        return Array.prototype.filter.call(
-            card.querySelectorAll("a[href], button, input, select, textarea, [tabindex]"),
-            function (el) { return !el.disabled && el.tabIndex >= 0; }
-        );
-    }
     function showQueue(data) {
         updateQueue(data);
-        setBackgroundInert(true);
-        overlay.hidden = false;
-        document.getElementById("queue-cancel").focus();
+        if (window.sdvUI) window.sdvUI.openModal(overlay, submit);
+        else overlay.hidden = false;
     }
     function hideQueue() {
-        overlay.hidden = true;
-        setBackgroundInert(false);
+        if (window.sdvUI) window.sdvUI.closeModal(overlay);
+        else overlay.hidden = true;
     }
     function updateQueue(data) {
         var pos = data.position || 1;
@@ -218,28 +209,37 @@
         var desc = document.getElementById("queue-desc");
         var wait = document.getElementById("queue-wait");
         if (data.status === "processing") {
-            title.textContent = "Processing…";
-            desc.textContent = "Your analysis is running now.";
+            title.textContent = "Đang xử lý…";
+            desc.textContent = "Bài của bạn đang được các engine chấm điểm.";
             wait.textContent = "";
             return;
         }
-        title.textContent = pos === 1 ? "You’re next" : "Position #" + pos + " in queue";
-        desc.textContent = "All engines are busy. Your report opens as soon as it is your turn.";
-        wait.textContent = "Estimated wait: ~" + Math.ceil((data.estimated_wait_ms || 5000) / 1000) + "s";
+        title.textContent = pos === 1 ? "Bạn ở vị trí kế tiếp" : "Vị trí #" + pos + " trong hàng đợi";
+        desc.textContent = "Các engine đang bận. Báo cáo sẽ tự mở ngay khi đến lượt.";
+        wait.textContent = "Ước tính chờ: ~" + Math.ceil((data.estimated_wait_ms || 5000) / 1000) + " giây";
     }
     function pollQueue(ticketId) {
         var attempts = 0;
         function poll() {
             if (++attempts > 240) {
-                hideQueue(); busy(false);
-                showNotice("The queue timed out. Please try again.");
+                hideQueue();
+                busy(false);
+                showNotice("Hàng đợi quá thời gian chờ. Vui lòng thử lại.");
                 return;
             }
             fetch("/api/queue/ticket/" + ticketId, { signal: queueAbort.signal })
                 .then(function (resp) {
-                    if (resp.status === 404) { hideQueue(); busy(false); showNotice("The queue ticket expired. Please try again."); return; }
+                    if (resp.status === 404) {
+                        hideQueue();
+                        busy(false);
+                        showNotice("Vé hàng đợi đã hết hạn. Vui lòng thử lại.");
+                        return;
+                    }
                     return resp.json().then(function (data) {
-                        if (resp.status === 200 && data.report_id) { window.location.href = "/report/" + data.report_id; return; }
+                        if (resp.status === 200 && data.report_id) {
+                            window.location.href = "/report/" + data.report_id;
+                            return;
+                        }
                         updateQueue(data);
                         setTimeout(poll, 500);
                     });
@@ -248,38 +248,17 @@
         }
         setTimeout(poll, 500);
     }
+
     document.getElementById("queue-cancel").addEventListener("click", function () {
         if (queueAbort) queueAbort.abort();
         hideQueue();
         busy(false);
         submit.focus();
     });
-    document.addEventListener("keydown", function (e) {
-        if (overlay.hidden) return;
-        if (e.key === "Escape") {
-            document.getElementById("queue-cancel").click();
-            return;
-        }
-        if (e.key !== "Tab") return;
-        var items = queueFocusables();
-        if (!items.length) { e.preventDefault(); return; }
-        var first = items[0];
-        var last = items[items.length - 1];
-        var active = document.activeElement;
-        var card = overlay.querySelector(".queue-card");
-        var outside = !card || !card.contains(active);
-        if (e.shiftKey && (active === first || outside)) {
-            e.preventDefault();
-            last.focus();
-        } else if (!e.shiftKey && (active === last || outside)) {
-            e.preventDefault();
-            first.focus();
-        }
-    });
 
     // ---- Website builder check ----
     function runSiteCheck(url) {
-        if (!url) { showNotice("Enter a website to check."); siteInput.focus(); return; }
+        if (!url) { showNotice("Hãy nhập tên miền hoặc đường dẫn website."); siteInput.focus(); return; }
         busy(true);
         fetch("/api/scan/site", {
             method: "POST",
@@ -288,12 +267,13 @@
         })
             .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
             .then(function (res) {
-                if (!res.ok) { showNotice(res.d.error || res.d.detail || "Could not check that site."); return; }
+                if (!res.ok) { showNotice(res.d.error || res.d.detail || "Không thể kiểm tra trang này."); return; }
                 renderSite(res.d);
             })
-            .catch(function () { showNotice("Could not reach the server. Is it running?"); })
+            .catch(function () { showNotice("Không thể kết nối tới server cục bộ."); })
             .finally(function () { busy(false); });
     }
+
     function renderSite(d) {
         var box = document.getElementById("site-result");
         var s = d.site;
@@ -311,14 +291,14 @@
         });
         if (s.generator) {
             var li = document.createElement("li");
-            li.textContent = "Generator tag: " + s.generator;
+            li.textContent = "Thẻ Generator: " + s.generator;
             list.appendChild(li);
         }
         var text = document.getElementById("site-result-text");
         var full = document.getElementById("site-result-full");
         if (d.text) {
-            var reads = { clean: "reads as human-written", mixed: "shows mixed signals", ai: "reads as AI-generated" };
-            text.textContent = "The page copy (" + d.text.word_count + " words) " + (reads[d.text.verdict] || "was scored") + " on the quick scan.";
+            var reads = { clean: "có dấu hiệu người viết", mixed: "tín hiệu pha trộn", ai: "có dấu hiệu AI tạo" };
+            text.textContent = "Nội dung trang (" + d.text.word_count + " từ) " + (reads[d.text.verdict] || "đã được quét nhanh") + ".";
             full.hidden = false;
             full.onclick = function () {
                 selectTab("url", false);
@@ -326,11 +306,98 @@
                 form.requestSubmit();
             };
         } else {
-            text.textContent = "The page has too little server-rendered text to score its copy.";
+            text.textContent = "Trang này có quá ít văn bản tĩnh để chấm điểm nội dung.";
             full.hidden = true;
         }
         box.hidden = false;
         box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    // ---- Local Scan History ----
+    var historyList = document.getElementById("history-list");
+    var historyRefresh = document.getElementById("history-refresh");
+
+    function scoreTagClass(score) {
+        if (score <= 45) return "sdv-tag--green";
+        if (score <= 55) return "sdv-tag--gold";
+        return "sdv-tag--red";
+    }
+
+    function loadHistory() {
+        if (!historyList) return;
+        historyList.innerHTML = '<div class="sdv-subcard">Đang tải lịch sử…</div>';
+        fetch("/api/local/history")
+            .then(function (r) { return r.ok ? r.json() : []; })
+            .then(function (items) {
+                historyList.textContent = "";
+                if (!items.length) {
+                    var empty = document.createElement("div");
+                    empty.className = "sdv-subcard";
+                    empty.textContent = "Chưa có báo cáo nào được lưu. Hãy quét thử một văn bản!";
+                    historyList.appendChild(empty);
+                    return;
+                }
+                items.forEach(function (item) {
+                    var row = document.createElement("article");
+                    row.className = "sdv-subcard sc-history-item";
+
+                    var scoreBox = document.createElement("div");
+                    scoreBox.className = "sdv-tag " + scoreTagClass(item.overall_score) + " sc-history-score";
+                    scoreBox.textContent = Number(item.overall_score).toFixed(1);
+
+                    var body = document.createElement("div");
+                    body.className = "sc-history-body";
+
+                    var link = document.createElement("a");
+                    link.className = "sc-history-link";
+                    link.href = "/report/" + item.id;
+                    link.textContent = item.source_type === "url"
+                        ? item.source
+                        : (item.excerpt || item.source || ("Báo cáo #" + item.id));
+
+                    var dt = new Date(/Z|[+-]\d\d:\d\d$/.test(item.created_at) ? item.created_at : item.created_at + "Z");
+                    var metaLine = document.createElement("div");
+                    metaLine.className = "sc-history-meta";
+                    metaLine.textContent =
+                        item.word_count.toLocaleString("vi-VN") + " từ · " +
+                        item.engines_flagged + "/" + item.engines_total + " gắn cờ · " +
+                        dt.toLocaleString("vi-VN");
+
+                    body.appendChild(link);
+                    body.appendChild(metaLine);
+
+                    var delBtn = document.createElement("button");
+                    delBtn.type = "button";
+                    delBtn.className = "sdv-9slice sdv-frame-btn sdv-btn sdv-btn--bold";
+                    delBtn.textContent = "Xóa";
+                    delBtn.addEventListener("click", function () {
+                        delBtn.disabled = true;
+                        fetch("/api/local/history/" + item.id, { method: "DELETE" })
+                            .then(function (r) {
+                                if (!r.ok) throw new Error();
+                                row.remove();
+                                if (window.sdvUI) window.sdvUI.toast("Đã xóa báo cáo #" + item.id);
+                                if (!historyList.children.length) loadHistory();
+                            })
+                            .catch(function () {
+                                delBtn.disabled = false;
+                                if (window.sdvUI) window.sdvUI.toast("Không xóa được báo cáo.");
+                            });
+                    });
+
+                    row.appendChild(scoreBox);
+                    row.appendChild(body);
+                    row.appendChild(delBtn);
+                    historyList.appendChild(row);
+                });
+            })
+            .catch(function () {
+                historyList.innerHTML = '<div class="sdv-subcard">Không thể tải lịch sử cục bộ.</div>';
+            });
+    }
+
+    if (historyRefresh) {
+        historyRefresh.addEventListener("click", loadHistory);
     }
 
     selectTab("text", false);

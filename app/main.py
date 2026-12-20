@@ -49,6 +49,7 @@ from app.direct_quota import DirectQuotaMiddleware
 from app.engine_status import get_health_summary, mark_failed, mark_loaded
 from app.queue_manager import QueueManager
 from app.routes.api import router as api_router
+from app.routes.local import router as local_router
 from app.routes.og import router as og_router
 from app.routes.queue import router as queue_router
 from app.routes.web import router as web_router
@@ -104,15 +105,15 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="SlopTotal",
-    description="VirusTotal for AI slop detection",
+    title="Slop-Check 9000",
+    description="Local AI text detector",
     lifespan=lifespan,
 )
 
 app.add_middleware(
     CORSMiddleware,
     allow_origin_regex=FIRST_PARTY_ORIGINS,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["*"],
 )
 app.add_middleware(DirectQuotaMiddleware)
@@ -124,6 +125,7 @@ app.state.queue_manager = None  # set in lifespan
 # Include routers
 app.include_router(web_router)
 app.include_router(api_router)
+app.include_router(local_router)
 app.include_router(og_router)
 app.include_router(queue_router)
 
@@ -160,60 +162,85 @@ async def _retention_loop():
             log.warning(f"Retention purge failed: {e}")
 
 
+_preload_active = False
+_preload_total = 11
+
+
+def get_preload_state() -> dict:
+    """Return whether background preloading is running and expected loader count."""
+    return {"active": _preload_active, "total": _preload_total}
+
+
+def trigger_preload() -> bool:
+    """Start background preloading if not already running."""
+    if _preload_active:
+        return False
+    _preload_models()
+    return True
+
+
 def _preload_models():
     """Preload ML models in background thread."""
     import threading
 
+    global _preload_active, _preload_total
+    if _preload_active:
+        return
+    _preload_active = True
+
     def _preload():
-        # Heavy / high-weight models load first so they claim GPU VRAM before
-        # smaller classifiers that run quickly on CPU if VRAM reserve is tight.
-        loaders = [
-            ("Desklib DeBERTa", "app.engines.classifier_desklib", "_load_model"),
-            (
-                "SuperAnnotate RoBERTa",
-                "app.engines.classifier_superannotate",
-                "_load_model",
-            ),
-            ("ReMoDetect DeBERTa", "app.engines.classifier_remodetect", "_load_model"),
-            ("GPT-2 Medium", "app.engines.perplexity", "_load_model"),
-            ("DistilGPT-2", "app.engines.cross_perplexity", "_load_distil_model"),
-            ("Fakespot RoBERTa", "app.engines.classifier_fakespot", "_init_pool"),
-            ("TMR RoBERTa", "app.engines.classifier_tmr", "_init_pool"),
-            ("ChatGPT detector", "app.engines.classifier_chatgpt", "_load_model"),
-            ("OpenAI detector", "app.engines.classifier_openai", "_load_model"),
-            ("E5-Small LoRA", "app.engines.classifier_e5", "_init_pool"),
-            ("BERT-tiny RAID", "app.engines.classifier_bert_raid", "_init_pool"),
-        ]
-        skip_zh = any(
-            os.getenv(k, "").strip().lower() in {"1", "true", "yes"}
-            for k in ("SLOPTOTAL_DISABLE_ZH", "SLOPTOTAL_LAZY_ZH")
-        )
-        if skip_zh:
-            log.info("Skipping Chinese XLM-R preload (disabled/lazy)")
-        else:
-            loaders.append(
-                ("Chinese XLM-R", "app.engines.classifier_zh", "_load_model")
+        global _preload_active, _preload_total
+        try:
+            # Heavy / high-weight models load first so they claim GPU VRAM before
+            # smaller classifiers that run quickly on CPU if VRAM reserve is tight.
+            loaders = [
+                ("Desklib DeBERTa", "app.engines.classifier_desklib", "_load_model"),
+                (
+                    "SuperAnnotate RoBERTa",
+                    "app.engines.classifier_superannotate",
+                    "_load_model",
+                ),
+                (
+                    "ReMoDetect DeBERTa",
+                    "app.engines.classifier_remodetect",
+                    "_load_model",
+                ),
+                ("GPT-2 Medium", "app.engines.perplexity", "_load_model"),
+                ("DistilGPT-2", "app.engines.cross_perplexity", "_load_distil_model"),
+                ("Fakespot RoBERTa", "app.engines.classifier_fakespot", "_init_pool"),
+                ("TMR RoBERTa", "app.engines.classifier_tmr", "_init_pool"),
+                ("ChatGPT detector", "app.engines.classifier_chatgpt", "_load_model"),
+                ("OpenAI detector", "app.engines.classifier_openai", "_load_model"),
+                ("E5-Small LoRA", "app.engines.classifier_e5", "_init_pool"),
+                ("BERT-tiny RAID", "app.engines.classifier_bert_raid", "_init_pool"),
+            ]
+            skip_zh = any(
+                os.getenv(k, "").strip().lower() in {"1", "true", "yes"}
+                for k in ("SLOPTOTAL_DISABLE_ZH", "SLOPTOTAL_LAZY_ZH")
             )
+            if skip_zh:
+                log.info("Skipping Chinese XLM-R preload (disabled/lazy)")
+            else:
+                loaders.append(
+                    ("Chinese XLM-R", "app.engines.classifier_zh", "_load_model")
+                )
+            _preload_total = len(loaders)
 
-        import importlib
+            import importlib
 
-        for name, module_path, func_name in loaders:
-            try:
-                mod = importlib.import_module(module_path)
-                getattr(mod, func_name)()
-                mark_loaded(module_path.rsplit(".", 1)[1])
-                log.info(f"Preloaded {name}")
-            except Exception as e:
-                mark_failed(module_path.rsplit(".", 1)[1], e)
-                log.warning(f"{name} preload failed: {e}")
+            for name, module_path, func_name in loaders:
+                try:
+                    mod = importlib.import_module(module_path)
+                    getattr(mod, func_name)()
+                    mark_loaded(module_path.rsplit(".", 1)[1])
+                    log.info(f"Preloaded {name}")
+                except Exception as e:
+                    mark_failed(module_path.rsplit(".", 1)[1], e)
+                    log.warning(f"{name} preload failed: {e}")
 
-        log.info("Model preloading complete — 24 engines ready")
-        if not _quiet():
-            log.info(STAR_LINE)
-
-        # NOTE: GPT-2 Large (774M) is NOT pre-warmed here. It loads on-demand
-        # for full analysis only. Loading it eagerly would add ~3-5s startup
-        # and ~1.5GB RAM for signals that don't discriminate on scraped text.
+            log.info("Model preloading complete — engines ready")
+        finally:
+            _preload_active = False
 
     threading.Thread(target=_preload, daemon=True).start()
 

@@ -1,159 +1,159 @@
 {% extends "base.html" %}
-{% block title %}SlopTotal: AI text detector{% endblock %}
+{% block title %}Slop-Check 9000 — Kiểm tra văn bản AI{% endblock %}
 {% block content %}
-<div class="band home-band">
-<section class="measure home-hero">
-    <h1 class="display">Is this text written by AI?</h1>
-    <p class="home-hero__lead">{{ engines|length }} open AI detectors read your text. You get one calibrated score and every engine's vote.</p>
+<section class="sc-hero">
+    <h1 class="sc-hero__title sdv-title--outlined">Văn bản này có phải do AI viết?</h1>
+    <p class="sc-hero__lead">{{ engines|length }} bộ kiểm tra chạy cục bộ trên GPU/CPU — trả về 1 điểm tổng hiệu chuẩn và phiếu bầu từng engine.</p>
 </section>
 
-<div class="measure">
-    <div id="tool-notice" class="tool-notice" role="alert"{% if not error %} hidden{% endif %}>
-        <div class="st-notice st-notice--warn">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7.25"/><path d="M10 9v4.5M10 6.25v.01"/></svg>
-            <div id="tool-notice-text">{{ error }}</div>
+<div id="tool-notice" class="sc-notice" role="alert"{% if not error %} hidden{% endif %}>
+    <span class="sdv-tag sdv-tag--red sc-notice__tag">LƯU Ý</span>
+    <div id="tool-notice-text">{{ error }}</div>
+</div>
+
+<section class="sc-workspace">
+    <div class="sdv-tabs" data-sdv-tabs>
+        <div class="sdv-tabs__list" role="tablist" aria-label="Chọn nguồn cần kiểm tra">
+            <button type="button" class="sdv-9slice sdv-frame-tab sdv-tab" role="tab" id="tab-text" aria-controls="panel-text" aria-selected="true" data-tab="text">Văn bản</button>
+            <button type="button" class="sdv-9slice sdv-frame-tab sdv-tab" role="tab" id="tab-document" aria-controls="panel-document" aria-selected="false" tabindex="-1" data-tab="document">Tài liệu</button>
+            <button type="button" class="sdv-9slice sdv-frame-tab sdv-tab" role="tab" id="tab-url" aria-controls="panel-url" aria-selected="false" tabindex="-1" data-tab="url">Trang web</button>
+            <button type="button" class="sdv-9slice sdv-frame-tab sdv-tab" role="tab" id="tab-site" aria-controls="panel-site" aria-selected="false" tabindex="-1" data-tab="site">Website builder</button>
+            {% if local_mode %}
+            <button type="button" class="sdv-9slice sdv-frame-tab sdv-tab" role="tab" id="tab-history" aria-controls="panel-history" aria-selected="false" tabindex="-1" data-tab="history">Lịch sử</button>
+            {% endif %}
+        </div>
+
+        <div class="sdv-9slice sdv-frame-wood sdv-panel sc-tool-panel">
+            <form id="analyze-form" method="post" action="/analyze" novalidate>
+                <div id="panel-text" class="sdv-tabpanel" role="tabpanel" aria-labelledby="tab-text">
+                    <label for="text-input" class="sr-only">Nhập hoặc dán văn bản cần kiểm tra</label>
+                    <textarea name="text" id="text-input" class="sdv-9slice sdv-frame-input sdv-input sc-textarea" rows="8" placeholder="Dán văn bản cần kiểm tra vào đây (nên từ 80 từ trở lên để điểm tin cậy hơn)…"></textarea>
+                </div>
+
+                <div id="panel-document" class="sdv-tabpanel" role="tabpanel" aria-labelledby="tab-document" hidden>
+                    <label class="sc-dropzone" id="drop-zone" for="file-input">
+                        <span class="sc-dropzone__title">Kéo thả tệp vào đây hoặc bấm để chọn tệp</span>
+                        <span class="sc-dropzone__hint" id="upload-status" role="status" aria-live="polite">Hỗ trợ .pdf, .docx, .txt, .md — tối đa 10 MB</span>
+                        <input type="file" id="file-input" accept=".pdf,.docx,.txt,.md" class="sr-only">
+                    </label>
+                </div>
+
+                <div id="panel-url" class="sdv-tabpanel" role="tabpanel" aria-labelledby="tab-url" hidden>
+                    <div class="sc-field">
+                        <label for="url-input" class="sc-field__label">Đường dẫn trang web cần kiểm tra</label>
+                        <input type="url" name="url" id="url-input" class="sdv-9slice sdv-frame-input sdv-input sc-input" placeholder="https://example.com/bai-viet" autocomplete="off" disabled>
+                        <p class="sc-field__hint">Hệ thống sẽ tải trang, trích xuất nội dung chính và chấm điểm.</p>
+                    </div>
+                </div>
+
+                <div id="panel-site" class="sdv-tabpanel" role="tabpanel" aria-labelledby="tab-site" hidden>
+                    <div class="sc-field">
+                        <label for="site-input" class="sc-field__label">Tên miền / Website cần soi dấu vết AI builder</label>
+                        <input type="text" id="site-input" class="sdv-9slice sdv-frame-input sdv-input sc-input" placeholder="example.com" autocomplete="off" inputmode="url">
+                        <p class="sc-field__hint">Tìm dấu vết của Lovable, v0, Bolt, Base44, Replit, Same, Emergent để lại trong HTML/header.</p>
+                    </div>
+                </div>
+
+                <div class="sc-toolbar" id="form-toolbar">
+                    <div class="sc-toolbar__left">
+                        <span class="sc-meta" id="tool-meta" aria-live="polite"></span>
+                        <label class="sc-fast-toggle" id="fast-toggle-wrap">
+                            <input type="checkbox" id="fast-mode">
+                            <span>Quét nhanh (giảm nửa số cửa sổ trên bài dài)</span>
+                        </label>
+                    </div>
+                    <div class="sc-actions">
+                        <button type="button" class="sdv-9slice sdv-frame-btn sdv-btn sdv-btn--bold" id="sample-btn">Dùng mẫu thử</button>
+                        <button type="submit" class="sdv-9slice sdv-frame-btn-amber sdv-btn sdv-btn--bold" id="submit-btn">Phân tích văn bản</button>
+                    </div>
+                </div>
+            </form>
+
+            {% if local_mode %}
+            <div id="panel-history" class="sdv-tabpanel" role="tabpanel" aria-labelledby="tab-history" hidden>
+                <div class="sc-history-head">
+                    <h2 class="sdv-title">Lịch sử quét cục bộ</h2>
+                    <button type="button" class="sdv-9slice sdv-frame-btn sdv-btn sdv-btn--bold" id="history-refresh">Tải lại</button>
+                </div>
+                <div id="history-list" class="sc-history-list">
+                    <div class="sdv-subcard">Đang tải lịch sử…</div>
+                </div>
+            </div>
+            {% endif %}
         </div>
     </div>
 
-    <div class="st-tool">
-        <div class="st-tabs" role="tablist" aria-label="What to analyse">
-            <button type="button" class="st-tab" role="tab" id="tab-text" aria-controls="panel-text" aria-selected="true" data-tab="text">
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M3 4h10M3 7h10M3 10h7M3 13h4"/></svg>Text
-            </button>
-            <button type="button" class="st-tab" role="tab" id="tab-document" aria-controls="panel-document" aria-selected="false" tabindex="-1" data-tab="document">
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.75h5.25L12.5 5v9.25h-8.5z"/><path d="M9 1.75V5.25h3.5"/></svg>Document
-            </button>
-            <button type="button" class="st-tab" role="tab" id="tab-url" aria-controls="panel-url" aria-selected="false" tabindex="-1" data-tab="url">
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M6.5 11.5H3.7a3.2 3.2 0 010-6.4h2.8M9.5 4.5h2.8a3.2 3.2 0 010 6.4H9.5M5.3 8h5.4"/></svg>Web page
-            </button>
-            <button type="button" class="st-tab" role="tab" id="tab-site" aria-controls="panel-site" aria-selected="false" tabindex="-1" data-tab="site">
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 6h12"/></svg>Website builder
-            </button>
+    <section class="sdv-9slice sdv-frame-parchment sdv-panel sc-site-result" id="site-result" aria-live="polite" hidden>
+        <span class="sdv-tag sdv-tag--blue" id="site-result-host"></span>
+        <h2 class="sdv-title" id="site-result-verdict" style="margin-top: 8px;"></h2>
+        <ul class="sc-evidence-list" id="site-result-evidence"></ul>
+        <p class="sdv-body-text" id="site-result-text"></p>
+        <div style="margin-top: 12px;">
+            <button type="button" class="sdv-9slice sdv-frame-btn-amber sdv-btn sdv-btn--bold" id="site-result-full" hidden>Chạy báo cáo đầy đủ {{ engines|length }} engine cho trang này</button>
         </div>
-
-        <form id="analyze-form" method="post" action="/analyze" class="st-tool__body" novalidate>
-            <div id="panel-text" class="tool-panel" role="tabpanel" aria-labelledby="tab-text">
-                <label for="text-input" class="sr-only">Text to analyse</label>
-                <textarea name="text" id="text-input" class="st-textarea" rows="8" placeholder="Paste the text you want to check"></textarea>
-            </div>
-
-            <div id="panel-document" class="tool-panel" role="tabpanel" aria-labelledby="tab-document" hidden>
-                <label class="tool-drop" id="drop-zone" for="file-input">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7.5 8.5 12 4l4.5 4.5M4 16v3.25h16V16"/></svg>
-                    <span>Drop a file here, or <span class="tool-drop__choose">choose a file</span></span>
-                    <span class="tool-drop__types" id="upload-status" role="status" aria-live="polite">.pdf, .docx, .txt or .md, up to 10 MB</span>
-                    <input type="file" id="file-input" accept=".pdf,.docx,.txt,.md" class="sr-only">
-                </label>
-            </div>
-
-            <div id="panel-url" class="tool-panel" role="tabpanel" aria-labelledby="tab-url" hidden>
-                <div class="st-field">
-                    <label for="url-input" class="st-field__label">Address of the page to analyse</label>
-                    <input type="url" name="url" id="url-input" class="st-input" placeholder="https://example.com/article" autocomplete="off" disabled>
-                    <p class="st-field__hint">SlopTotal fetches the page, keeps the main text and scores it.</p>
-                </div>
-            </div>
-
-            <div id="panel-site" class="tool-panel" role="tabpanel" aria-labelledby="tab-site" hidden>
-                <div class="st-field">
-                    <label for="site-input" class="st-field__label">Website to check</label>
-                    <input type="text" id="site-input" class="st-input" placeholder="example.com" autocomplete="off" inputmode="url">
-                    <p class="st-field__hint">Was it built with Lovable, v0, Bolt, Base44 or Replit? SlopTotal looks for the markers those builders leave in the sites they deploy.</p>
-                </div>
-            </div>
-
-            <div class="st-tool__bar">
-                <span class="st-tool__meta" id="tool-meta" aria-live="polite"></span>
-                <div class="tool-actions">
-                    <button type="button" class="st-btn st-btn--secondary" id="sample-btn">Try a sample</button>
-                    <button type="submit" class="st-btn st-btn--primary" id="submit-btn">Analyse text</button>
-                </div>
-            </div>
-        </form>
-    </div>
-    <p class="home-privacy">Every engine runs on this server. Your text is not sent to OpenAI or any other API.</p>
-
-    <section class="st-panel site-result" id="site-result" aria-live="polite" hidden>
-        <p class="site-result__host" id="site-result-host"></p>
-        <h2 class="site-result__verdict" id="site-result-verdict"></h2>
-        <ul class="site-result__evidence" id="site-result-evidence"></ul>
-        <p class="site-result__text" id="site-result-text"></p>
-        <button type="button" class="st-btn st-btn--secondary" id="site-result-full" hidden>Run the full {{ engines|length }}-engine report on this page</button>
-        <p class="site-result__note">Evidence, not a probability: finding no marker does not mean the site was built by hand.</p>
+        <p class="sc-field__hint">Lưu ý: đây là bằng chứng dấu vết, không phải xác suất. Không thấy dấu vết không đồng nghĩa web được viết tay hoàn toàn.</p>
     </section>
-</div>
-</div>
-
-<div id="queue-overlay" class="queue-overlay" role="dialog" aria-modal="true" aria-labelledby="queue-title" hidden>
-    <div class="queue-card">
-        <h2 id="queue-title">In the queue</h2>
-        <p id="queue-desc">All engines are busy. Your report opens as soon as it is your turn.</p>
-        <div class="queue-progress" aria-hidden="true"><i></i></div>
-        <p class="queue-meta" id="queue-wait"></p>
-        <button type="button" class="st-btn st-btn--secondary" id="queue-cancel">Cancel</button>
-    </div>
-</div>
-
-<section class="measure section" aria-labelledby="how-heading">
-    <div class="section-head"><h2 id="how-heading">How it works</h2></div>
-    <div class="home-how">
-        <div>
-            <h3>{{ engines|length }} engines read the text</h3>
-            <p>Neural classifiers trained on AI text, statistical tests that measure how predictable each word is, and checks for the phrasing AI models overuse.</p>
-        </div>
-        <div>
-            <h3>One calibrated score</h3>
-            <p>The engines' votes are combined by a model fitted on SlopBench, so a score of {{ bands[2]|int }} means the same thing in every report: fewer than 2 in 100 human texts score that high.</p>
-        </div>
-        <div>
-            <h3>Every vote shown</h3>
-            <p>You see each engine's score next to the total. When the engines disagree, the report says so.</p>
-        </div>
-    </div>
 </section>
 
-<section class="measure section" aria-labelledby="score-heading">
-    <div class="section-head">
-        <h2 id="score-heading">Reading the score</h2>
-        <p>The bands are placed by how often human-written text reaches them, so a high score is rare for a person's writing.</p>
-    </div>
-    <ul class="bands" role="list">
-        {% set edges = [0] + bands + [100] %}
-        {% for b in band_info %}
-        <li>
-            <span class="bands__range">{{ edges[loop.index0]|int }}&ndash;{{ edges[loop.index]|int }}</span>
-            <div>
-                <span class="st-verdict st-verdict--{{ b.key }}">{{ b.label }}</span>
-                <p>{{ b.desc }}</p>
-            </div>
-        </li>
-        {% endfor %}
-    </ul>
-</section>
-
-<section class="measure section" aria-labelledby="engines-heading">
-    <div class="section-head">
-        <h2 id="engines-heading">The engines</h2>
-        <p>Each engine uses a different method. Some carry weight in the score, all are shown in every report.</p>
-    </div>
-    <div class="st-panel st-panel--flush">
-        <table class="st-engines">
-            <thead>
-                <tr><th scope="col">Engine</th><th scope="col" class="st-engine__family">Method</th></tr>
-            </thead>
-            <tbody>
-                {% for eng in engines %}
-                <tr>
-                    <td>
-                        {% if eng.url %}<a class="st-engine__name report-engine-link" href="{{ eng.url }}" target="_blank" rel="noopener noreferrer">{{ eng.name }}</a>{% else %}<span class="st-engine__name">{{ eng.name }}</span>{% endif %}
-                        <span class="st-engine__model">{{ eng.description }}</span>
-                    </td>
-                    <td class="st-engine__family">{{ eng.engine_type }}</td>
-                </tr>
+<section class="sc-section">
+    <details class="sdv-9slice sdv-frame-wood sdv-panel sc-details">
+        <summary>
+            <span>Thang điểm 5 mức &amp; danh sách {{ engines|length }} bộ kiểm tra</span>
+            <span class="sdv-tag sdv-tag--neutral">Xem chi tiết</span>
+        </summary>
+        <div class="sc-details__content">
+            <ul class="sc-bands-grid" role="list">
+                {% set edges = [0] + bands + [100] %}
+                {% set tag_map = {'clean': 'green', 'low': 'green', 'suspicious': 'gold', 'likely': 'red', 'slop': 'red'} %}
+                {% for b in band_info %}
+                <li class="sdv-subcard">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+                        <span class="sdv-tag sdv-tag--{{ tag_map[b.key] }}">{{ b.label }}</span>
+                        <span class="sdv-tag sdv-tag--neutral">{{ edges[loop.index0]|int }}–{{ edges[loop.index]|int }}</span>
+                    </div>
+                    <p class="sdv-body-text">{{ b.desc }}</p>
+                </li>
                 {% endfor %}
-            </tbody>
-        </table>
-    </div>
+            </ul>
+
+            <hr class="sdv-divider">
+
+            <div class="sdv-subcard sc-table-wrap">
+                <table class="sc-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Bộ kiểm tra</th>
+                            <th scope="col" class="sc-hide-sm">Nhóm</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for eng in engines %}
+                        <tr>
+                            <td>
+                                {% if eng.url %}<a class="sc-engine__name" href="{{ eng.url }}" target="_blank" rel="noopener noreferrer">{{ eng.name }}</a>{% else %}<span class="sc-engine__name">{{ eng.name }}</span>{% endif %}
+                                <span class="sc-engine__desc">{{ eng.description }}</span>
+                            </td>
+                            <td class="sc-hide-sm"><span class="sdv-tag sdv-tag--neutral">{{ eng.engine_type }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </details>
 </section>
+
+<div id="queue-overlay" class="sdv-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="queue-title" hidden>
+    <div class="sdv-modal">
+        <div class="sdv-9slice sdv-frame-parchment sdv-card">
+            <h2 class="sdv-title" id="queue-title">Đang trong hàng đợi</h2>
+            <p class="sdv-body-text" id="queue-desc" style="margin: 10px 0;">Các engine đang bận. Báo cáo sẽ tự mở ngay khi đến lượt bạn.</p>
+            <p class="sc-meta" id="queue-wait"></p>
+            <div style="margin-top: 14px;">
+                <button type="button" class="sdv-9slice sdv-frame-btn sdv-btn sdv-btn--bold" id="queue-cancel">Hủy</button>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}
 {% block scripts %}<script src="/static/js/app.js"></script>{% endblock %}

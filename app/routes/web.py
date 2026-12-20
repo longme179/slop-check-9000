@@ -31,6 +31,7 @@ from app.engines.classifier_sloptotal_fast import (
     FAST_MAX_TOKENS,
     is_fast_onnx_available,
 )
+from app.routes.local import _is_local_mode
 from app.schemas import WebAnalyzeRequest
 from app.scraper import extract_text_from_url
 
@@ -40,32 +41,32 @@ router = APIRouter()
 
 BANDS = [SCORE_CLEAN, SCORE_LOW_RISK, SCORE_SUSPICIOUS, SCORE_LIKELY_AI]
 
-# The five verdicts in band order, with the reading shown on the home page.
+# The five verdicts in band order (Vietnamese UI).
 BAND_INFO = [
     {
         "key": "clean",
-        "label": "Clean, likely human-written",
-        "desc": "Few AI signals across the engines. The text reads like human writing.",
+        "label": "Sạch — nhiều khả năng do người viết",
+        "desc": "Rất ít tín hiệu AI trên các bộ kiểm tra. Văn bản đọc tự nhiên như người viết.",
     },
     {
         "key": "low",
-        "label": "Low risk",
-        "desc": "Some engines see minor signals. Formal or heavily polished human writing often lands here.",
+        "label": "Nguy cơ thấp",
+        "desc": "Một vài engine thấy tín hiệu nhẹ. Văn viết trang trọng hoặc đã trau chuốt kỹ thường nằm ở mức này.",
     },
     {
         "key": "suspicious",
-        "label": "Suspicious",
-        "desc": "The engines disagree. It could be AI-assisted, edited AI output or formal human writing. A reason to look closer, not a conclusion.",
+        "label": "Đáng nghi",
+        "desc": "Các engine không đồng thuận. Có thể là bài do AI hỗ trợ, AI đã được người chỉnh sửa, hoặc văn bản học thuật chuẩn mực.",
     },
     {
         "key": "likely",
-        "label": "Likely AI-generated",
-        "desc": "Strong signals from several engine families. Substantial AI generation with limited editing is likely.",
+        "label": "Nhiều khả năng do AI viết",
+        "desc": "Tín hiệu mạnh từ nhiều nhóm engine độc lập. Nhiều khả năng phần lớn nội dung do AI tạo và ít chỉnh sửa.",
     },
     {
         "key": "slop",
-        "label": "Slop detected",
-        "desc": "Broad agreement across the engines: clear statistical and linguistic markers of unedited AI output.",
+        "label": "Phát hiện Slop (AI rõ rệt)",
+        "desc": "Đa số engine đồng thuận cao: dấu hiệu thống kê và ngôn ngữ rất rõ của văn bản AI chưa qua biên tập.",
     },
 ]
 
@@ -83,6 +84,7 @@ def _index(request: Request, error: str = ""):
             "bands": BANDS,
             "band_info": BAND_INFO,
             "error": error,
+            "local_mode": _is_local_mode(),
         },
     )
 
@@ -96,19 +98,19 @@ def _report_notes(report, tag: str | None = None) -> list[str]:
     notes = []
     if report.language_support == "unsupported":
         notes.append(
-            "Detection does not work reliably in this text's language yet, so do not rely on this score."
+            "Ngôn ngữ của văn bản này (bao gồm tiếng Việt) chưa được hiệu chuẩn đầy đủ — chỉ nên xem điểm số như tín hiệu tham khảo."
         )
     elif report.language_support == "experimental":
         notes.append(
-            "Detection in this language is experimental: it has been measured on far fewer texts than English, so read the score as a rough signal."
+            "Ngôn ngữ này đang ở mức thử nghiệm (ít mẫu chuẩn hơn tiếng Anh), hãy đọc điểm số như tín hiệu tương đối."
         )
     if report.word_count < SHORT_TEXT_WORDS:
         notes.append(
-            "Under 80 words, this score is a weak signal: a short text swings on a few word choices."
+            "Dưới 80 từ, điểm số chỉ là tín hiệu yếu vì văn bản ngắn dễ dao động theo vài từ đơn lẻ."
         )
     if report.input_chars and report.input_chars > len(report.text_excerpt) + 1:
         notes.append(
-            "Your text was longer than the analysis limit, so the analysis covers the part shown here."
+            "Văn bản dài hơn giới hạn phân tích nên kết quả áp dụng cho phần nội dung hiển thị bên dưới."
         )
     fast_entry = next(
         (
@@ -126,12 +128,12 @@ def _report_notes(report, tag: str | None = None) -> list[str]:
     )
     if fast_headline:
         notes.append(
-            "Fast mode: the headline score comes solely from the fast multilingual model (0.985 EN / 0.944 14-language AUC); the 6 linguistic checks below are informational only and do not count toward the score."
+            "Chế độ Fast: điểm tổng chỉ dựa trên model đa ngôn ngữ nhanh; 6 mục ngôn ngữ bên dưới chỉ để tham khảo."
         )
         details_lower = (fast_entry.details or "").lower() if fast_entry else ""
         if "trimmed" in details_lower:
             notes.append(
-                f"Fast mode read only the first ~{FAST_MAX_TOKENS} tokens (about 380 words); run all 23 engines to cover the whole text."
+                f"Chế độ Fast chỉ đọc khoảng ~{FAST_MAX_TOKENS} token đầu (~380 từ); hãy chạy đủ engine để quét toàn bài."
             )
     return notes
 
@@ -490,6 +492,7 @@ async def report_page(request: Request, report_id: str):
             "bands": BANDS,
             "band_info": BAND_INFO,
             "notes": _report_notes(report, state["calibration"] if state else None),
+            "local_mode": _is_local_mode(),
         },
     )
 
