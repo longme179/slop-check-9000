@@ -2,15 +2,8 @@
 {% block title %}Slop-Check 9000 — Kiểm tra văn bản AI{% endblock %}
 {% block content %}
 <section class="nb-hero">
-    <div>
-        <h1 class="nb-hero__title">Văn bản này có phải do AI viết?</h1>
-        <p class="nb-hero__lead">{{ engines|length }} bộ kiểm tra chạy cục bộ trên GPU/CPU — trả về 1 điểm tổng hiệu chuẩn, phiếu bầu từng engine và heatmap từng đoạn.</p>
-    </div>
-    <div class="nb-hero__chips" aria-label="Thông số hệ thống">
-        <span class="nb-badge nb-badge--main nb-badge--mono">{{ engines|length }} ENGINES</span>
-        <span class="nb-badge nb-badge--clean nb-badge--mono">AUC 0.99</span>
-        <span class="nb-badge nb-badge--mono">100% CỤC BỘ</span>
-    </div>
+    <h1 class="nb-hero__title">Văn bản này có phải do AI viết?</h1>
+    <p class="nb-hero__lead">{{ engines|length }} bộ kiểm tra chạy cục bộ trên GPU/CPU — trả về 1 điểm tổng hiệu chuẩn, phiếu bầu từng engine và heatmap từng đoạn.</p>
 </section>
 
 <div id="tool-notice" class="nb-alert nb-alert--error" role="alert"{% if not error %} hidden{% endif %} style="margin-bottom: 18px;">

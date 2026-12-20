@@ -18,23 +18,22 @@
                     <img src="/static/logo-app.svg" alt="" class="nb-brand__logo" width="40" height="40">
                     <span class="nb-brand__text">
                         <span class="nb-brand__title">Slop-Check 9000</span>
-                        <span class="nb-badge nb-badge--main nb-badge--mono nb-hide-sm">{{ engine_count }} ENGINES</span>
+                        <span class="nb-badge nb-badge--main nb-badge--mono nb-brand__engines">{{ engine_count }} ENGINES</span>
                     </span>
                 </a>
 
-                <div class="nb-navbar__right">
-                    {% if local_mode %}
-                    <div class="nb-hud" id="gpu-hud" title="Trạng thái GPU &amp; VRAM cục bộ">
-                        <span class="nb-hud__text" id="gpu-hud-text">GPU: đang kiểm tra…</span>
-                        <span class="nb-hud__bar" aria-hidden="true"><span class="nb-hud__fill" id="gpu-hud-fill"></span></span>
-                        <button type="button" class="nb-btn nb-btn--neutral nb-btn--sm" id="gpu-sleep-btn">Ngủ GPU</button>
-                    </div>
-                    {% endif %}
-                    <nav class="nb-nav" aria-label="Điều hướng chính">
-                        <a href="/" class="nb-btn nb-btn--neutral nb-btn--sm"{% if request.url.path == "/" %} aria-current="page"{% endif %}>Kiểm tra</a>
-                        <a href="/docs" class="nb-btn nb-btn--neutral nb-btn--sm">API</a>
-                    </nav>
+                {% if local_mode %}
+                <div class="nb-hud" id="gpu-hud" title="Trạng thái GPU &amp; VRAM cục bộ">
+                    <span class="nb-hud__text" id="gpu-hud-text">GPU: đang kiểm tra…</span>
+                    <span class="nb-hud__bar" aria-hidden="true"><span class="nb-hud__fill" id="gpu-hud-fill"></span></span>
+                    <button type="button" class="nb-btn nb-btn--neutral nb-btn--sm" id="gpu-sleep-btn">Ngủ GPU</button>
                 </div>
+                {% endif %}
+
+                <nav class="nb-nav" aria-label="Điều hướng chính">
+                    <a href="/" class="nb-btn nb-btn--neutral nb-btn--sm"{% if request.url.path == "/" %} aria-current="page"{% endif %}>Kiểm tra</a>
+                    <a href="/docs" class="nb-btn nb-btn--neutral nb-btn--sm">API</a>
+                </nav>
             </div>
         </header>
 
@@ -43,13 +42,6 @@
                 {% block content %}{% endblock %}
             </div>
         </main>
-
-        <footer class="nb-footer">
-            <div class="nb-container nb-footer__inner">
-                <span><strong>Slop-Check 9000</strong> · Chạy hoàn toàn cục bộ trên máy của bạn, không gửi văn bản ra bên ngoài.</span>
-                <span class="nb-badge nb-badge--mono">LOCAL · PRIVATE</span>
-            </div>
-        </footer>
     </div>
 
     <div id="nb-toast" class="nb-toast" role="status" aria-live="polite" hidden></div>

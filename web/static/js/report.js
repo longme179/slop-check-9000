@@ -125,8 +125,6 @@
         var statusPill = document.getElementById("status-pill");
         if (statusPill) statusPill.classList.add("nb-badge--clean");
         if (report) setScore(report.overall_score, report.engines_flagged, true);
-        var fb = document.getElementById("feedback");
-        if (fb) fb.hidden = false;
     }
 
     function loadReport() {
@@ -267,48 +265,6 @@
                 .finally(function () {
                     heatmapBtn.disabled = false;
                 });
-        });
-    }
-
-    // ---- Feedback ----
-    var feedback = document.getElementById("feedback");
-    var status = document.getElementById("feedback-status");
-    if (feedback) {
-        var storageKey = "slopcheck:feedback:" + reportId;
-        var savedLabel = null;
-        try { savedLabel = localStorage.getItem(storageKey); } catch (e) {}
-
-        var buttons = feedback.querySelectorAll("[data-label]");
-        if (savedLabel) {
-            buttons.forEach(function (b) {
-                b.setAttribute("aria-pressed", b.dataset.label === savedLabel ? "true" : "false");
-            });
-            var savedButton = feedback.querySelector('[data-label="' + savedLabel + '"]');
-            if (status && savedButton) {
-                status.textContent = "Đã ghi nhận: " + savedButton.textContent.trim() + ".";
-            }
-        }
-
-        buttons.forEach(function (btn) {
-            btn.addEventListener("click", function () {
-                var label = btn.dataset.label;
-                fetch("/api/report/" + reportId + "/feedback", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ label: label }),
-                })
-                    .then(function (r) {
-                        if (!r.ok) throw new Error("bad status");
-                        buttons.forEach(function (b) {
-                            b.setAttribute("aria-pressed", b === btn ? "true" : "false");
-                        });
-                        try { localStorage.setItem(storageKey, label); } catch (e) {}
-                        if (status) status.textContent = "Đã lưu đánh giá cục bộ.";
-                    })
-                    .catch(function () {
-                        if (status) status.textContent = "Không lưu được đánh giá.";
-                    });
-            });
         });
     }
 
