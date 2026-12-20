@@ -1,17 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="SlopTotal">
-  <!-- The score dial: clean half, slop half in the red pen, needle reading into the red.
-       Ink tile on light tab bars, paper tile on dark ones. Scaled up and lifted so the
-       dial is optically centred; checked at 16 px (no pivot dot: it merges with the needle). -->
-  <style>
-    .tile { fill: #1a1814; } .clean { stroke: #f3efe6; stroke-opacity: .5; } .needle { stroke: #f3efe6; }
-    @media (prefers-color-scheme: dark) {
-      .tile { fill: #f3efe6; } .clean { stroke: #1a1814; stroke-opacity: .35; } .needle { stroke: #1a1814; }
-    }
-  </style>
-  <rect class="tile" width="32" height="32" rx="7"/>
-  <g transform="translate(16 18.2) scale(1.16) translate(-16 -18.6)">
-    <path class="clean" d="M5.5 22.5A10.5 10.5 0 0 1 16 12" fill="none" stroke-width="4.4" stroke-linecap="round"/>
-    <path d="M16 12A10.5 10.5 0 0 1 26.5 22.5" fill="none" stroke="#e0533b" stroke-width="4.4" stroke-linecap="round"/>
-    <path class="needle" d="M15 24L22 15" stroke-width="3.2" stroke-linecap="round"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Slop-Check 9000">
+  <rect x="7" y="7" width="54" height="54" rx="8" fill="#000000"/>
+  <rect x="3" y="3" width="54" height="54" rx="8" fill="#FACC00" stroke="#000000" stroke-width="4"/>
+  <path d="M 30 41 L 10 41 A 20 20 0 0 1 21.5 22.9 Z" fill="#05E17A" stroke="#000000" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M 30 41 L 21.5 22.9 A 20 20 0 0 1 38.5 22.9 Z" fill="#FFFFFF" stroke="#000000" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M 30 41 L 38.5 22.9 A 20 20 0 0 1 50 41 Z" fill="#FF4D50" stroke="#000000" stroke-width="3.5" stroke-linejoin="round"/>
+  <line x1="30" y1="41" x2="44.5" y2="29" stroke="#000000" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="30" cy="41" r="5.5" fill="#000000"/>
+  <circle cx="30" cy="41" r="2.2" fill="#FACC00"/>
 </svg>

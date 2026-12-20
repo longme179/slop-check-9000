@@ -7,7 +7,6 @@
     var bands = (data.dataset.bands || "30,45,55,80").split(",").map(Number);
     var verdicts = (data.dataset.verdicts || "").split("|");
     var BANDS = ["clean", "low", "suspicious", "likely", "slop"];
-    var TAG_FOR_BAND = ["green", "green", "gold", "red", "red"];
     var done = 0;
 
     function bandIndex(score) {
@@ -19,16 +18,22 @@
 
     function setScore(score, flagged, finished) {
         var b = bandIndex(score);
+        var bandKey = BANDS[b];
         document.getElementById("score-value").textContent = score.toFixed(1);
+        var scoreBox = document.getElementById("score-box");
+        if (scoreBox) scoreBox.dataset.band = bandKey;
+
         document.getElementById("scale").style.setProperty("--score", score);
-        document.querySelectorAll(".sc-scale__band").forEach(function (el, i) {
+        document.querySelectorAll(".nb-scale__band").forEach(function (el, i) {
             if (i === b) el.setAttribute("data-active", "");
             else el.removeAttribute("data-active");
         });
+
         var badge = document.getElementById("verdict");
-        badge.className = "sdv-tag sdv-tag--" + TAG_FOR_BAND[b];
+        badge.className = "nb-badge nb-badge--" + bandKey;
         badge.textContent = verdicts[b] || "";
         badge.hidden = false;
+
         document.getElementById("summary").textContent = finished
             ? flagged + " / " + total + " engine tự gắn cờ AI. Điểm tổng đã cân bằng theo độ chính xác thực nghiệm của từng engine."
             : "Đã xong " + done + " / " + total + " engine.";
@@ -45,10 +50,19 @@
         var cell = document.getElementById("score-" + key);
         cell.textContent = v.toFixed(1);
         cell.classList.remove("is-pending");
-        if (details) row.title = details;
+
+        if (details) {
+            row.title = details;
+            var detailEl = document.getElementById("detail-" + key);
+            if (detailEl) {
+                detailEl.textContent = details;
+                detailEl.hidden = false;
+            }
+        }
         if (parseFloat(row.dataset.score) < 0) done++;
         row.dataset.score = v;
         sortRows();
+
         var prog = done + " / " + total;
         document.getElementById("progress").textContent = prog;
         var pill = document.getElementById("progress-pill");
@@ -108,6 +122,8 @@
         var dot = document.getElementById("status-dot");
         if (dot) dot.classList.remove("is-live");
         document.getElementById("status-label").textContent = "Hoàn tất";
+        var statusPill = document.getElementById("status-pill");
+        if (statusPill) statusPill.classList.add("nb-badge--clean");
         if (report) setScore(report.overall_score, report.engines_flagged, true);
         var fb = document.getElementById("feedback");
         if (fb) fb.hidden = false;
@@ -168,7 +184,7 @@
     // ---- Copy link ----
     var copy = document.getElementById("copy-btn");
     function showCopied() {
-        if (window.sdvUI) window.sdvUI.toast("Đã sao chép đường dẫn báo cáo!");
+        if (window.nbUI) window.nbUI.toast("Đã sao chép đường dẫn báo cáo!");
         copy.textContent = "Đã chép";
         setTimeout(function () { copy.textContent = "Sao chép link"; }, 2000);
     }
@@ -176,7 +192,7 @@
         var url = window.location.href;
         if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(url).then(showCopied, function () {
-                if (window.sdvUI) window.sdvUI.toast("Không thể truy cập clipboard.");
+                if (window.nbUI) window.nbUI.toast("Không thể truy cập clipboard.");
             });
         }
     });
@@ -190,7 +206,7 @@
     if (heatmapBtn && heatmapList) {
         heatmapBtn.addEventListener("click", function () {
             if (!rawExcerpt.trim() || rawExcerpt.trim().length < 50) {
-                if (window.sdvUI) window.sdvUI.toast("Văn bản quá ngắn để phân tích theo đoạn.");
+                if (window.nbUI) window.nbUI.toast("Văn bản quá ngắn để phân tích theo đoạn.");
                 return;
             }
             heatmapBtn.disabled = true;
@@ -216,24 +232,24 @@
                         var bIdx = bandIndex(sc);
                         var bandKey = BANDS[bIdx];
                         var card = document.createElement("article");
-                        card.className = "sdv-subcard sc-para sc-para--" + bandKey;
+                        card.className = "nb-para nb-para--" + bandKey;
 
                         var head = document.createElement("div");
-                        head.className = "sc-para__head";
+                        head.className = "nb-para__head";
 
                         var label = document.createElement("span");
-                        label.className = "sdv-tag sdv-tag--neutral";
+                        label.className = "nb-badge nb-badge--mono";
                         label.textContent = "Đoạn " + (idx + 1) + (p.word_count ? " · " + p.word_count + " từ" : "");
 
                         var scoreTag = document.createElement("span");
-                        scoreTag.className = "sdv-tag sdv-tag--" + TAG_FOR_BAND[bIdx];
-                        scoreTag.textContent = sc.toFixed(1) + "/100";
+                        scoreTag.className = "nb-badge nb-badge--mono nb-badge--" + bandKey;
+                        scoreTag.textContent = sc.toFixed(1) + " / 100";
 
                         head.appendChild(label);
                         head.appendChild(scoreTag);
 
                         var bodyP = document.createElement("p");
-                        bodyP.className = "sc-para__text";
+                        bodyP.className = "nb-para__text";
                         bodyP.textContent = p.text || "";
 
                         card.appendChild(head);
@@ -241,7 +257,7 @@
                         heatmapList.appendChild(card);
                     });
                     heatmapList.hidden = false;
-                    heatmapStatus.textContent = "Đã chấm xong " + paras.length + " đoạn văn (xanh: sạch, vàng: đáng nghi, đỏ: tín hiệu AI cao).";
+                    heatmapStatus.textContent = "Đã chấm xong " + paras.length + " đoạn văn (xanh: sạch, vàng: đáng nghi, cam/đỏ: tín hiệu AI cao).";
                     heatmapBtn.textContent = "Chạy lại Heatmap";
                 })
                 .catch(function (err) {

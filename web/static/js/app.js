@@ -53,7 +53,7 @@
             if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
                 var dir = e.key === "ArrowRight" ? 1 : -1;
                 var next = tabs[(i + dir + tabs.length) % tabs.length];
-                selectTab(next.dataset.tab, false);
+                selectTab(next.dataset.tab, true);
             }
         });
     });
@@ -72,7 +72,7 @@
         var n = countWords(textInput.value);
         meta.textContent = n === 0
             ? "Dán tối thiểu 80 từ để điểm tin cậy hơn (nhấn Ctrl+Enter để quét nhanh)."
-            : n.toLocaleString("vi-VN") + " từ" + (n < SHORT_WORDS ? " — dưới 80 từ điểm chỉ là tín hiệu yếu." : ".");
+            : n.toLocaleString("vi-VN") + " từ" + (n < SHORT_WORDS ? " — dưới 80 từ điểm chỉ là tín hiệu yếu." : " · Đủ độ dài khuyến nghị.");
     }
 
     textInput.addEventListener("input", updateMeta);
@@ -192,15 +192,15 @@
             });
     });
 
-    // ---- Queue Modal (uses stardew-ui openSdvModal/closeSdvModal) ----
+    // ---- Queue Dialog ----
     var overlay = document.getElementById("queue-overlay");
     function showQueue(data) {
         updateQueue(data);
-        if (window.sdvUI) window.sdvUI.openModal(overlay, submit);
+        if (window.nbUI) window.nbUI.openModal(overlay, submit);
         else overlay.hidden = false;
     }
     function hideQueue() {
-        if (window.sdvUI) window.sdvUI.closeModal(overlay);
+        if (window.nbUI) window.nbUI.closeModal(overlay);
         else overlay.hidden = true;
     }
     function updateQueue(data) {
@@ -317,39 +317,41 @@
     var historyList = document.getElementById("history-list");
     var historyRefresh = document.getElementById("history-refresh");
 
-    function scoreTagClass(score) {
-        if (score <= 45) return "sdv-tag--green";
-        if (score <= 55) return "sdv-tag--gold";
-        return "sdv-tag--red";
+    function scoreBandClass(score) {
+        if (score <= 30) return "nb-badge--clean";
+        if (score <= 45) return "nb-badge--low";
+        if (score <= 55) return "nb-badge--suspicious";
+        if (score <= 80) return "nb-badge--likely";
+        return "nb-badge--slop";
     }
 
     function loadHistory() {
         if (!historyList) return;
-        historyList.innerHTML = '<div class="sdv-subcard">Đang tải lịch sử…</div>';
+        historyList.innerHTML = '<div class="nb-empty">Đang tải lịch sử…</div>';
         fetch("/api/local/history")
             .then(function (r) { return r.ok ? r.json() : []; })
             .then(function (items) {
                 historyList.textContent = "";
                 if (!items.length) {
                     var empty = document.createElement("div");
-                    empty.className = "sdv-subcard";
+                    empty.className = "nb-empty";
                     empty.textContent = "Chưa có báo cáo nào được lưu. Hãy quét thử một văn bản!";
                     historyList.appendChild(empty);
                     return;
                 }
                 items.forEach(function (item) {
                     var row = document.createElement("article");
-                    row.className = "sdv-subcard sc-history-item";
+                    row.className = "nb-history-item";
 
                     var scoreBox = document.createElement("div");
-                    scoreBox.className = "sdv-tag " + scoreTagClass(item.overall_score) + " sc-history-score";
+                    scoreBox.className = "nb-history-score " + scoreBandClass(item.overall_score);
                     scoreBox.textContent = Number(item.overall_score).toFixed(1);
 
                     var body = document.createElement("div");
-                    body.className = "sc-history-body";
+                    body.className = "nb-history-body";
 
                     var link = document.createElement("a");
-                    link.className = "sc-history-link";
+                    link.className = "nb-history-link";
                     link.href = "/report/" + item.id;
                     link.textContent = item.source_type === "url"
                         ? item.source
@@ -357,7 +359,7 @@
 
                     var dt = new Date(/Z|[+-]\d\d:\d\d$/.test(item.created_at) ? item.created_at : item.created_at + "Z");
                     var metaLine = document.createElement("div");
-                    metaLine.className = "sc-history-meta";
+                    metaLine.className = "nb-history-meta";
                     metaLine.textContent =
                         item.word_count.toLocaleString("vi-VN") + " từ · " +
                         item.engines_flagged + "/" + item.engines_total + " gắn cờ · " +
@@ -368,7 +370,7 @@
 
                     var delBtn = document.createElement("button");
                     delBtn.type = "button";
-                    delBtn.className = "sdv-9slice sdv-frame-btn sdv-btn sdv-btn--bold";
+                    delBtn.className = "nb-btn nb-btn--neutral nb-btn--sm";
                     delBtn.textContent = "Xóa";
                     delBtn.addEventListener("click", function () {
                         delBtn.disabled = true;
@@ -376,12 +378,12 @@
                             .then(function (r) {
                                 if (!r.ok) throw new Error();
                                 row.remove();
-                                if (window.sdvUI) window.sdvUI.toast("Đã xóa báo cáo #" + item.id);
+                                if (window.nbUI) window.nbUI.toast("Đã xóa báo cáo #" + item.id);
                                 if (!historyList.children.length) loadHistory();
                             })
                             .catch(function () {
                                 delBtn.disabled = false;
-                                if (window.sdvUI) window.sdvUI.toast("Không xóa được báo cáo.");
+                                if (window.nbUI) window.nbUI.toast("Không xóa được báo cáo.");
                             });
                     });
 
@@ -392,7 +394,7 @@
                 });
             })
             .catch(function () {
-                historyList.innerHTML = '<div class="sdv-subcard">Không thể tải lịch sử cục bộ.</div>';
+                historyList.innerHTML = '<div class="nb-empty">Không thể tải lịch sử cục bộ.</div>';
             });
     }
 

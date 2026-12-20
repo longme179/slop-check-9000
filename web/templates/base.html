@@ -1,63 +1,59 @@
 <!DOCTYPE html>
-<html lang="vi" data-sdv-scale="3" data-sdv-theme="night" class="sdv-responsive-2x">
+<html lang="vi">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Slop-Check 9000{% endblock %}</title>
     <meta name="description" content="{% block meta_description %}Trình phát hiện văn bản AI cục bộ với {{ engine_count }} bộ kiểm tra chạy trực tiếp trên máy.{% endblock %}">
-    <meta name="theme-color" content="#0D1226">
+    <meta name="theme-color" content="#FACC00">
     <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
     <meta name="robots" content="noindex">
-    <link rel="stylesheet" href="/static/vendor/stardew-ui/src/styles/tokens.css">
-    <link rel="stylesheet" href="/static/vendor/stardew-ui/src/styles/nine-slice.css">
-    <link rel="stylesheet" href="/static/vendor/stardew-ui/src/styles/components.css">
-    <link rel="stylesheet" href="/static/vendor/stardew-ui/src/styles/themes.css">
-    <link rel="stylesheet" href="/static/vendor/stardew-ui/src/styles/motion.css">
-    <link rel="stylesheet" href="/static/vendor/stardew-ui/src/styles/print.css">
-    <link rel="stylesheet" href="/static/css/slop-pixel.css">
+    <link rel="stylesheet" href="/static/css/neobrutalism.css">
 </head>
-<body class="sdv-root" data-local-mode="{{ '1' if local_mode else '0' }}">
-    <div class="sdv-scenic-bg" aria-hidden="true"></div>
-    <div class="sc-page">
-        <header class="sc-header">
-            <div class="sc-container">
-                <div class="sdv-9slice sdv-frame-wood sdv-panel sc-header__bar">
-                    <a href="/" class="sc-brand" aria-label="Trang chủ Slop-Check 9000">
-                        <span class="sdv-icon sdv-icon--star sdv-icon--star-twinkle" aria-hidden="true"></span>
-                        <span class="sc-brand__title">Slop-Check 9000</span>
-                    </a>
-                    <div class="sc-header__right">
-                        {% if local_mode %}
-                        <div class="sc-hud" id="gpu-hud" title="Trạng thái GPU &amp; VRAM">
-                            <span class="sc-hud__text" id="gpu-hud-text">GPU: đang kiểm tra…</span>
-                            <span class="sc-hud__bar" aria-hidden="true"><span class="sc-hud__fill" id="gpu-hud-fill"></span></span>
-                            <button type="button" class="sdv-9slice sdv-frame-btn sdv-btn sdv-btn--bold" id="gpu-sleep-btn">Ngủ GPU</button>
-                        </div>
-                        {% endif %}
-                        <nav class="sc-nav" aria-label="Điều hướng chính">
-                            <a href="/" class="sdv-9slice sdv-frame-btn sdv-btn sdv-btn--bold"{% if request.url.path == "/" %} aria-current="page"{% endif %}>Kiểm tra</a>
-                            <a href="/docs" class="sdv-9slice sdv-frame-btn sdv-btn sdv-btn--bold">API</a>
-                        </nav>
+<body data-local-mode="{{ '1' if local_mode else '0' }}">
+    <div class="nb-page">
+        <header class="nb-navbar">
+            <div class="nb-container nb-navbar__inner">
+                <a href="/" class="nb-brand" aria-label="Trang chủ Slop-Check 9000">
+                    <img src="/static/logo-app.svg" alt="" class="nb-brand__logo" width="40" height="40">
+                    <span class="nb-brand__text">
+                        <span class="nb-brand__title">Slop-Check 9000</span>
+                        <span class="nb-badge nb-badge--main nb-badge--mono nb-hide-sm">{{ engine_count }} ENGINES</span>
+                    </span>
+                </a>
+
+                <div class="nb-navbar__right">
+                    {% if local_mode %}
+                    <div class="nb-hud" id="gpu-hud" title="Trạng thái GPU &amp; VRAM cục bộ">
+                        <span class="nb-hud__text" id="gpu-hud-text">GPU: đang kiểm tra…</span>
+                        <span class="nb-hud__bar" aria-hidden="true"><span class="nb-hud__fill" id="gpu-hud-fill"></span></span>
+                        <button type="button" class="nb-btn nb-btn--neutral nb-btn--sm" id="gpu-sleep-btn">Ngủ GPU</button>
                     </div>
+                    {% endif %}
+                    <nav class="nb-nav" aria-label="Điều hướng chính">
+                        <a href="/" class="nb-btn nb-btn--neutral nb-btn--sm"{% if request.url.path == "/" %} aria-current="page"{% endif %}>Kiểm tra</a>
+                        <a href="/docs" class="nb-btn nb-btn--neutral nb-btn--sm">API</a>
+                    </nav>
                 </div>
             </div>
         </header>
 
-        <main class="sc-main">
-            <div class="sc-container">
+        <main class="nb-main">
+            <div class="nb-container">
                 {% block content %}{% endblock %}
             </div>
         </main>
 
-        <footer class="sc-footer">
-            <div class="sc-container">
-                <span>Slop-Check 9000 · Chạy hoàn toàn cục bộ trên máy của bạn, không gửi văn bản ra bên ngoài.</span>
+        <footer class="nb-footer">
+            <div class="nb-container nb-footer__inner">
+                <span><strong>Slop-Check 9000</strong> · Chạy hoàn toàn cục bộ trên máy của bạn, không gửi văn bản ra bên ngoài.</span>
+                <span class="nb-badge nb-badge--mono">LOCAL · PRIVATE</span>
             </div>
         </footer>
     </div>
 
-    <div id="sdv-toast" class="sdv-toast" role="status" aria-live="polite" hidden></div>
-    <script type="module" src="/static/js/pixel-shell.js"></script>
+    <div id="nb-toast" class="nb-toast" role="status" aria-live="polite" hidden></div>
+    <script src="/static/js/nb-shell.js"></script>
     {% block scripts %}{% endblock %}
 </body>
 </html>

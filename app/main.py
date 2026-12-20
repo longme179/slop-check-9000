@@ -163,12 +163,17 @@ async def _retention_loop():
 
 
 _preload_active = False
+_preload_done = 0
 _preload_total = 6
 
 
 def get_preload_state() -> dict:
-    """Return whether background preloading is running and expected loader count."""
-    return {"active": _preload_active, "total": _preload_total}
+    """Return whether background preloading is running and loader progress."""
+    return {
+        "active": _preload_active,
+        "done": _preload_done,
+        "total": _preload_total,
+    }
 
 
 def trigger_preload() -> bool:
@@ -183,13 +188,14 @@ def _preload_models():
     """Preload ML models in background thread."""
     import threading
 
-    global _preload_active, _preload_total
+    global _preload_active, _preload_done, _preload_total
     if _preload_active:
         return
     _preload_active = True
+    _preload_done = 0
 
     def _preload():
-        global _preload_active, _preload_total
+        global _preload_active, _preload_done, _preload_total
         try:
             # Heavy / high-weight English models load first so they claim GPU VRAM
             # before smaller classifiers.
@@ -219,9 +225,11 @@ def _preload_models():
                     mod = importlib.import_module(module_path)
                     getattr(mod, func_name)()
                     mark_loaded(status_key)
+                    _preload_done += 1
                     log.info(f"Preloaded {name}")
                 except Exception as e:
                     mark_failed(status_key, e)
+                    _preload_done += 1
                     log.warning(f"{name} preload failed: {e}")
 
             log.info("Model preloading complete — engines ready")

@@ -42,6 +42,7 @@ async def local_status():
         **vram,
         "engines_loaded": summary["loaded"],
         "engines_failed": summary["failed"],
+        "preload_done": preload["done"],
         "preload_total": preload["total"],
         "preloading": preload["active"],
     }

@@ -2,62 +2,66 @@
 {% block title %}Báo cáo {{ report.id }} — Slop-Check 9000{% endblock %}
 {% block meta_description %}Báo cáo kiểm tra AI {{ report.id }} với {{ report.engines_total }} bộ kiểm tra.{% endblock %}
 {% block content %}
-<section class="sdv-9slice sdv-frame-wood sdv-panel sc-report-head">
+<section class="nb-card nb-report-head">
     <div>
-        <h1 class="sdv-title">Báo cáo #{{ report.id }}</h1>
-        <p class="sc-status-row" aria-live="polite">
-            <span class="sc-dot is-live" id="status-dot" aria-hidden="true"></span>
-            <span id="status-label">Đang quét…</span>
-            <span>· <span id="report-date" data-created="{{ report.created_at.isoformat() }}"></span></span>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <h1 class="nb-title">Báo cáo #{{ report.id }}</h1>
+            <span class="nb-badge nb-badge--mono" id="status-pill">
+                <span class="nb-dot is-live" id="status-dot" aria-hidden="true"></span>
+                <span id="status-label">Đang quét…</span>
+            </span>
+        </div>
+        <p class="nb-status-row" aria-live="polite">
+            <span id="report-date" data-created="{{ report.created_at.isoformat() }}"></span>
             <span id="report-wait" hidden>· <span id="elapsed" aria-hidden="true"></span> <span id="wait-note" aria-live="polite"></span></span>
         </p>
     </div>
-    <div class="sc-actions">
-        <button type="button" class="sdv-9slice sdv-frame-btn sdv-btn sdv-btn--bold" id="copy-btn">Sao chép link</button>
-        <a class="sdv-9slice sdv-frame-btn sdv-btn sdv-btn--bold" href="/api/report/{{ report.id }}" download="slopcheck-{{ report.id }}.json">Tải JSON</a>
-        <a href="/" class="sdv-9slice sdv-frame-btn-amber sdv-btn sdv-btn--bold">Quét mới</a>
+    <div class="nb-actions">
+        <button type="button" class="nb-btn nb-btn--neutral nb-btn--sm" id="copy-btn">Sao chép link</button>
+        <a class="nb-btn nb-btn--neutral nb-btn--sm" href="/api/report/{{ report.id }}" download="slopcheck-{{ report.id }}.json">Tải JSON</a>
+        <a href="/" class="nb-btn nb-btn--main nb-btn--sm">Quét mới</a>
     </div>
 </section>
 
-<section class="sdv-9slice sdv-frame-wood sdv-panel sc-section">
-    <div class="sc-readout">
-        <div class="sdv-9slice sdv-frame-slot sc-score-slot">
-            <span class="sc-score-num" id="score-value">…</span>
-            <span class="sc-score-max">/ 100</span>
+<section class="nb-card nb-section">
+    <div class="nb-readout">
+        <div class="nb-score-box" id="score-box">
+            <span class="nb-score-num" id="score-value">…</span>
+            <span class="nb-score-max">/ 100</span>
         </div>
-        <div class="sc-readout__info">
-            <div class="sc-verdict-row">
-                <span class="sdv-tag sdv-tag--neutral" id="verdict" hidden></span>
-                <span class="sdv-tag sdv-tag--blue" id="progress-pill">0 / {{ report.engines_total }} engine</span>
+        <div class="nb-readout__info">
+            <div class="nb-verdict-row">
+                <span class="nb-badge" id="verdict" hidden></span>
+                <span class="nb-badge nb-badge--blue nb-badge--mono" id="progress-pill">0 / {{ report.engines_total }} engine</span>
             </div>
 
-            <div class="sc-scale" id="scale" style="--score: 0" aria-hidden="true">
-                <div class="sc-scale__track">
-                    <span class="sc-scale__band sc-scale__band--clean"></span>
-                    <span class="sc-scale__band sc-scale__band--low"></span>
-                    <span class="sc-scale__band sc-scale__band--suspicious"></span>
-                    <span class="sc-scale__band sc-scale__band--likely"></span>
-                    <span class="sc-scale__band sc-scale__band--slop"></span>
-                    <span class="sc-scale__marker"></span>
+            <div class="nb-scale" id="scale" style="--score: 0" aria-hidden="true">
+                <div class="nb-scale__track">
+                    <span class="nb-scale__band nb-scale__band--clean"></span>
+                    <span class="nb-scale__band nb-scale__band--low"></span>
+                    <span class="nb-scale__band nb-scale__band--suspicious"></span>
+                    <span class="nb-scale__band nb-scale__band--likely"></span>
+                    <span class="nb-scale__band nb-scale__band--slop"></span>
+                    <span class="nb-scale__marker"></span>
                 </div>
-                <div class="sc-scale__ticks">
+                <div class="nb-scale__ticks">
                     <span style="left: 0%">0</span>
                     {% for b in bands %}<span style="left: {{ b }}%">{{ b|int }}</span>{% endfor %}
                     <span style="left: 100%">100</span>
                 </div>
             </div>
 
-            <p class="sdv-body-text" id="summary">Đã xong 0 / {{ report.engines_total }} engine.</p>
+            <p class="nb-summary" id="summary">Đã xong 0 / {{ report.engines_total }} engine.</p>
 
-            <ul class="sc-facts">
-                <li><b>{{ "{:,}".format(report.word_count) }}</b> từ</li>
+            <ul class="nb-facts">
+                <li class="nb-badge nb-badge--mono">{{ "{:,}".format(report.word_count) }} từ</li>
                 {% if report.source_type == "url" %}
-                <li>Nguồn: <b>{{ report.source }}</b></li>
+                <li class="nb-badge">Nguồn: {{ report.source }}</li>
                 {% else %}
-                <li>Văn bản dán trực tiếp</li>
+                <li class="nb-badge">Văn bản dán trực tiếp</li>
                 {% endif %}
                 {% if report.language != "other" %}
-                <li>Ngôn ngữ: <b>{{ report.language }}</b></li>
+                <li class="nb-badge nb-badge--mono">Ngôn ngữ: {{ report.language }}</li>
                 {% endif %}
             </ul>
         </div>
@@ -65,10 +69,10 @@
 </section>
 
 {% if notes %}
-<div class="sc-section">
+<div class="nb-section">
     {% for note in notes %}
-    <div class="sc-notice">
-        <span class="sdv-tag sdv-tag--gold sc-notice__tag">LƯU Ý</span>
+    <div class="nb-alert">
+        <span class="nb-badge nb-badge--dark">LƯU Ý</span>
         <div>{{ note }}</div>
     </div>
     {% endfor %}
@@ -76,36 +80,36 @@
 {% endif %}
 
 {% if report.source_type == "url" %}
-<section class="sdv-9slice sdv-frame-parchment sdv-panel sc-section" id="site-check" data-url="{{ report.source }}" aria-labelledby="site-heading" hidden>
-    <h2 class="sdv-title" id="site-heading">Dấu vết Website Builder</h2>
-    <p class="sdv-body-text" id="site-verdict" style="font-weight:700;margin-top:6px;"></p>
-    <ul class="sc-evidence-list" id="site-evidence"></ul>
-    <p class="sc-field__hint">Đây là bằng chứng dấu vết, không phải xác suất.</p>
+<section class="nb-card nb-card--tinted nb-section" id="site-check" data-url="{{ report.source }}" aria-labelledby="site-heading" hidden>
+    <h2 class="nb-title" id="site-heading">Dấu vết Website Builder</h2>
+    <p id="site-verdict" style="font-weight: 700; margin: 8px 0 0;"></p>
+    <ul class="nb-evidence-list" id="site-evidence"></ul>
+    <p class="nb-hint">Đây là bằng chứng dấu vết, không phải xác suất.</p>
 </section>
 {% endif %}
 
-<section class="sdv-9slice sdv-frame-wood sdv-panel sc-section" id="heatmap-section" aria-labelledby="heatmap-heading">
-    <div class="sc-history-head">
+<section class="nb-card nb-section" id="heatmap-section" aria-labelledby="heatmap-heading">
+    <div class="nb-section-head" style="margin-bottom: 0;">
         <div>
-            <h2 class="sdv-title" id="heatmap-heading">Heatmap theo từng đoạn văn</h2>
-            <p class="sc-meta" id="heatmap-status">Chấm điểm riêng từng đoạn để xem đoạn nào mang tín hiệu AI cao nhất.</p>
+            <h2 class="nb-title" id="heatmap-heading">Heatmap theo từng đoạn văn</h2>
+            <p class="nb-subtitle" id="heatmap-status">Chấm điểm riêng từng đoạn để xem đoạn nào mang tín hiệu AI cao nhất.</p>
         </div>
-        <button type="button" class="sdv-9slice sdv-frame-btn-amber sdv-btn sdv-btn--bold" id="heatmap-btn">Chạy Heatmap</button>
+        <button type="button" class="nb-btn nb-btn--main" id="heatmap-btn">Chạy Heatmap</button>
     </div>
-    <div id="heatmap-list" class="sc-heatmap-list" hidden></div>
+    <div id="heatmap-list" class="nb-heatmap-list" hidden></div>
 </section>
 
-<section class="sdv-9slice sdv-frame-wood sdv-panel sc-section" aria-labelledby="breakdown-heading">
-    <div class="sc-history-head">
-        <h2 class="sdv-title" id="breakdown-heading">Điểm chi tiết từng engine</h2>
-        <span class="sdv-tag sdv-tag--neutral" id="progress">0 / {{ report.engines_total }}</span>
+<section class="nb-card nb-section" aria-labelledby="breakdown-heading">
+    <div class="nb-section-head">
+        <h2 class="nb-title" id="breakdown-heading">Điểm chi tiết từng engine</h2>
+        <span class="nb-badge nb-badge--main nb-badge--mono" id="progress">0 / {{ report.engines_total }}</span>
     </div>
-    <div class="sdv-subcard sc-table-wrap">
-        <table class="sc-table">
+    <div class="nb-table-wrap">
+        <table class="nb-table">
             <thead>
                 <tr>
                     <th scope="col">Bộ kiểm tra</th>
-                    <th scope="col" class="sc-hide-sm">Nhóm</th>
+                    <th scope="col" class="nb-hide-sm">Nhóm</th>
                     <th scope="col">Khả năng AI</th>
                     <th scope="col" style="text-align: right;">Điểm</th>
                 </tr>
@@ -114,14 +118,15 @@
                 {% for eng in engines %}
                 <tr id="row-{{ eng.key }}" data-score="-1">
                     <td>
-                        {% if eng.url %}<a class="sc-engine__name" href="{{ eng.url }}" target="_blank" rel="noopener noreferrer">{{ eng.name }}</a>{% else %}<span class="sc-engine__name">{{ eng.name }}</span>{% endif %}
-                        <span class="sc-engine__desc">{{ eng.description }}</span>
+                        {% if eng.url %}<a class="nb-engine__name" href="{{ eng.url }}" target="_blank" rel="noopener noreferrer">{{ eng.name }}</a>{% else %}<span class="nb-engine__name">{{ eng.name }}</span>{% endif %}
+                        <span class="nb-engine__desc">{{ eng.description }}</span>
+                        <span class="nb-engine__detail" id="detail-{{ eng.key }}" hidden></span>
                     </td>
-                    <td class="sc-hide-sm"><span class="sdv-tag sdv-tag--neutral">{{ eng.engine_type }}</span></td>
-                    <td class="sc-engine__bar-wrap" style="width: 34%;">
-                        <span class="sc-engine__bar" id="bar-{{ eng.key }}" style="--v: 0"><i></i></span>
+                    <td class="nb-hide-sm"><span class="nb-badge nb-badge--mono">{{ eng.engine_type }}</span></td>
+                    <td class="nb-engine__bar-wrap" style="width: 30%;">
+                        <span class="nb-progress" id="bar-{{ eng.key }}" style="--v: 0"><i></i></span>
                     </td>
-                    <td class="sc-engine__score is-pending" id="score-{{ eng.key }}">Đang chờ</td>
+                    <td class="nb-engine__score is-pending" id="score-{{ eng.key }}">Đang chờ</td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -129,26 +134,29 @@
     </div>
 </section>
 
-<section class="sdv-9slice sdv-frame-wood sdv-panel sc-section" id="feedback" aria-labelledby="feedback-title" hidden>
-    <h2 class="sdv-title" id="feedback-title">Ghi chú kết quả thực tế (tùy chọn)</h2>
-    <p class="sdv-body-text" style="margin-top:6px;">Lưu nhãn cục bộ vào cơ sở dữ liệu máy bạn để theo dõi engine nào hay đoán nhầm.</p>
-    <div class="sc-feedback-row">
-        <button type="button" class="sdv-9slice sdv-frame-btn sdv-btn sdv-btn--bold" data-label="human" aria-pressed="false">Người viết</button>
-        <button type="button" class="sdv-9slice sdv-frame-btn sdv-btn sdv-btn--bold" data-label="ai" aria-pressed="false">AI viết</button>
-        <button type="button" class="sdv-9slice sdv-frame-btn sdv-btn sdv-btn--bold" data-label="mixed" aria-pressed="false">AI + người sửa</button>
-        <button type="button" class="sdv-9slice sdv-frame-btn sdv-btn sdv-btn--bold" data-label="unsure" aria-pressed="false">Không chắc</button>
+<section class="nb-card nb-section" id="feedback" aria-labelledby="feedback-title" hidden>
+    <h2 class="nb-title" id="feedback-title">Ghi chú kết quả thực tế (tùy chọn)</h2>
+    <p class="nb-subtitle">Lưu nhãn cục bộ vào cơ sở dữ liệu máy bạn để theo dõi engine nào hay đoán nhầm.</p>
+    <div class="nb-feedback-row">
+        <button type="button" class="nb-btn nb-btn--neutral nb-btn--sm" data-label="human" aria-pressed="false">Người viết</button>
+        <button type="button" class="nb-btn nb-btn--neutral nb-btn--sm" data-label="ai" aria-pressed="false">AI viết</button>
+        <button type="button" class="nb-btn nb-btn--neutral nb-btn--sm" data-label="mixed" aria-pressed="false">AI + người sửa</button>
+        <button type="button" class="nb-btn nb-btn--neutral nb-btn--sm" data-label="unsure" aria-pressed="false">Không chắc</button>
     </div>
-    <p class="sc-meta" id="feedback-status" aria-live="polite"></p>
+    <p class="nb-meta" id="feedback-status" aria-live="polite" style="margin: 0;"></p>
 </section>
 
-<section class="sc-section">
-    <details class="sdv-9slice sdv-frame-wood sdv-panel sc-details" id="excerpt-details">
+<section class="nb-section">
+    <details class="nb-accordion" id="excerpt-details">
         <summary>
             <span>Văn bản đã phân tích</span>
-            <span class="sdv-tag sdv-tag--neutral">{{ "{:,}".format(report.word_count) }} từ</span>
+            <span class="nb-accordion__right">
+                <span class="nb-badge nb-badge--mono">{{ "{:,}".format(report.word_count) }} từ</span>
+                <svg class="nb-accordion__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </span>
         </summary>
-        <div class="sc-details__content sdv-subcard">
-            <div class="sc-excerpt" id="analyzed-text-body">{{ report.text_excerpt }}</div>
+        <div class="nb-accordion__body">
+            <div class="nb-excerpt" id="analyzed-text-body">{{ report.text_excerpt }}</div>
         </div>
     </details>
 </section>

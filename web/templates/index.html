@@ -1,139 +1,145 @@
 {% extends "base.html" %}
 {% block title %}Slop-Check 9000 — Kiểm tra văn bản AI{% endblock %}
 {% block content %}
-<section class="sc-hero">
-    <h1 class="sc-hero__title sdv-title--outlined">Văn bản này có phải do AI viết?</h1>
-    <p class="sc-hero__lead">{{ engines|length }} bộ kiểm tra chạy cục bộ trên GPU/CPU — trả về 1 điểm tổng hiệu chuẩn và phiếu bầu từng engine.</p>
+<section class="nb-hero">
+    <div>
+        <h1 class="nb-hero__title">Văn bản này có phải do AI viết?</h1>
+        <p class="nb-hero__lead">{{ engines|length }} bộ kiểm tra chạy cục bộ trên GPU/CPU — trả về 1 điểm tổng hiệu chuẩn, phiếu bầu từng engine và heatmap từng đoạn.</p>
+    </div>
+    <div class="nb-hero__chips" aria-label="Thông số hệ thống">
+        <span class="nb-badge nb-badge--main nb-badge--mono">{{ engines|length }} ENGINES</span>
+        <span class="nb-badge nb-badge--clean nb-badge--mono">AUC 0.99</span>
+        <span class="nb-badge nb-badge--mono">100% CỤC BỘ</span>
+    </div>
 </section>
 
-<div id="tool-notice" class="sc-notice" role="alert"{% if not error %} hidden{% endif %}>
-    <span class="sdv-tag sdv-tag--red sc-notice__tag">LƯU Ý</span>
+<div id="tool-notice" class="nb-alert nb-alert--error" role="alert"{% if not error %} hidden{% endif %} style="margin-bottom: 18px;">
+    <span class="nb-badge nb-badge--slop">LỖI</span>
     <div id="tool-notice-text">{{ error }}</div>
 </div>
 
-<section class="sc-workspace">
-    <div class="sdv-tabs" data-sdv-tabs>
-        <div class="sdv-tabs__list" role="tablist" aria-label="Chọn nguồn cần kiểm tra">
-            <button type="button" class="sdv-9slice sdv-frame-tab sdv-tab" role="tab" id="tab-text" aria-controls="panel-text" aria-selected="true" data-tab="text">Văn bản</button>
-            <button type="button" class="sdv-9slice sdv-frame-tab sdv-tab" role="tab" id="tab-document" aria-controls="panel-document" aria-selected="false" tabindex="-1" data-tab="document">Tài liệu</button>
-            <button type="button" class="sdv-9slice sdv-frame-tab sdv-tab" role="tab" id="tab-url" aria-controls="panel-url" aria-selected="false" tabindex="-1" data-tab="url">Trang web</button>
-            <button type="button" class="sdv-9slice sdv-frame-tab sdv-tab" role="tab" id="tab-site" aria-controls="panel-site" aria-selected="false" tabindex="-1" data-tab="site">Website builder</button>
-            {% if local_mode %}
-            <button type="button" class="sdv-9slice sdv-frame-tab sdv-tab" role="tab" id="tab-history" aria-controls="panel-history" aria-selected="false" tabindex="-1" data-tab="history">Lịch sử</button>
-            {% endif %}
-        </div>
-
-        <div class="sdv-9slice sdv-frame-wood sdv-panel sc-tool-panel">
-            <form id="analyze-form" method="post" action="/analyze" novalidate>
-                <div id="panel-text" class="sdv-tabpanel" role="tabpanel" aria-labelledby="tab-text">
-                    <label for="text-input" class="sr-only">Nhập hoặc dán văn bản cần kiểm tra</label>
-                    <textarea name="text" id="text-input" class="sdv-9slice sdv-frame-input sdv-input sc-textarea" rows="8" placeholder="Dán văn bản cần kiểm tra vào đây (nên từ 80 từ trở lên để điểm tin cậy hơn)…"></textarea>
-                </div>
-
-                <div id="panel-document" class="sdv-tabpanel" role="tabpanel" aria-labelledby="tab-document" hidden>
-                    <label class="sc-dropzone" id="drop-zone" for="file-input">
-                        <span class="sc-dropzone__title">Kéo thả tệp vào đây hoặc bấm để chọn tệp</span>
-                        <span class="sc-dropzone__hint" id="upload-status" role="status" aria-live="polite">Hỗ trợ .pdf, .docx, .txt, .md — tối đa 10 MB</span>
-                        <input type="file" id="file-input" accept=".pdf,.docx,.txt,.md" class="sr-only">
-                    </label>
-                </div>
-
-                <div id="panel-url" class="sdv-tabpanel" role="tabpanel" aria-labelledby="tab-url" hidden>
-                    <div class="sc-field">
-                        <label for="url-input" class="sc-field__label">Đường dẫn trang web cần kiểm tra</label>
-                        <input type="url" name="url" id="url-input" class="sdv-9slice sdv-frame-input sdv-input sc-input" placeholder="https://example.com/bai-viet" autocomplete="off" disabled>
-                        <p class="sc-field__hint">Hệ thống sẽ tải trang, trích xuất nội dung chính và chấm điểm.</p>
-                    </div>
-                </div>
-
-                <div id="panel-site" class="sdv-tabpanel" role="tabpanel" aria-labelledby="tab-site" hidden>
-                    <div class="sc-field">
-                        <label for="site-input" class="sc-field__label">Tên miền / Website cần soi dấu vết AI builder</label>
-                        <input type="text" id="site-input" class="sdv-9slice sdv-frame-input sdv-input sc-input" placeholder="example.com" autocomplete="off" inputmode="url">
-                        <p class="sc-field__hint">Tìm dấu vết của Lovable, v0, Bolt, Base44, Replit, Same, Emergent để lại trong HTML/header.</p>
-                    </div>
-                </div>
-
-                <div class="sc-toolbar" id="form-toolbar">
-                    <div class="sc-toolbar__left">
-                        <span class="sc-meta" id="tool-meta" aria-live="polite"></span>
-                        <label class="sc-fast-toggle" id="fast-toggle-wrap">
-                            <input type="checkbox" id="fast-mode">
-                            <span>Quét nhanh (giảm nửa số cửa sổ trên bài dài)</span>
-                        </label>
-                    </div>
-                    <div class="sc-actions">
-                        <button type="button" class="sdv-9slice sdv-frame-btn sdv-btn sdv-btn--bold" id="sample-btn">Dùng mẫu thử</button>
-                        <button type="submit" class="sdv-9slice sdv-frame-btn-amber sdv-btn sdv-btn--bold" id="submit-btn">Phân tích văn bản</button>
-                    </div>
-                </div>
-            </form>
-
-            {% if local_mode %}
-            <div id="panel-history" class="sdv-tabpanel" role="tabpanel" aria-labelledby="tab-history" hidden>
-                <div class="sc-history-head">
-                    <h2 class="sdv-title">Lịch sử quét cục bộ</h2>
-                    <button type="button" class="sdv-9slice sdv-frame-btn sdv-btn sdv-btn--bold" id="history-refresh">Tải lại</button>
-                </div>
-                <div id="history-list" class="sc-history-list">
-                    <div class="sdv-subcard">Đang tải lịch sử…</div>
-                </div>
-            </div>
-            {% endif %}
-        </div>
+<section class="nb-workspace">
+    <div class="nb-tabs__list" role="tablist" aria-label="Chọn nguồn cần kiểm tra">
+        <button type="button" class="nb-tab" role="tab" id="tab-text" aria-controls="panel-text" aria-selected="true" data-tab="text">Văn bản</button>
+        <button type="button" class="nb-tab" role="tab" id="tab-document" aria-controls="panel-document" aria-selected="false" tabindex="-1" data-tab="document">Tài liệu</button>
+        <button type="button" class="nb-tab" role="tab" id="tab-url" aria-controls="panel-url" aria-selected="false" tabindex="-1" data-tab="url">Trang web</button>
+        <button type="button" class="nb-tab" role="tab" id="tab-site" aria-controls="panel-site" aria-selected="false" tabindex="-1" data-tab="site">Website builder</button>
+        {% if local_mode %}
+        <button type="button" class="nb-tab" role="tab" id="tab-history" aria-controls="panel-history" aria-selected="false" tabindex="-1" data-tab="history">Lịch sử</button>
+        {% endif %}
     </div>
 
-    <section class="sdv-9slice sdv-frame-parchment sdv-panel sc-site-result" id="site-result" aria-live="polite" hidden>
-        <span class="sdv-tag sdv-tag--blue" id="site-result-host"></span>
-        <h2 class="sdv-title" id="site-result-verdict" style="margin-top: 8px;"></h2>
-        <ul class="sc-evidence-list" id="site-result-evidence"></ul>
-        <p class="sdv-body-text" id="site-result-text"></p>
-        <div style="margin-top: 12px;">
-            <button type="button" class="sdv-9slice sdv-frame-btn-amber sdv-btn sdv-btn--bold" id="site-result-full" hidden>Chạy báo cáo đầy đủ {{ engines|length }} engine cho trang này</button>
+    <div class="nb-card">
+        <form id="analyze-form" method="post" action="/analyze" novalidate>
+            <div id="panel-text" role="tabpanel" aria-labelledby="tab-text">
+                <label for="text-input" class="sr-only">Nhập hoặc dán văn bản cần kiểm tra</label>
+                <textarea name="text" id="text-input" class="nb-textarea" rows="8" placeholder="Dán văn bản cần kiểm tra vào đây (nên từ 80 từ trở lên để điểm tin cậy hơn)…"></textarea>
+            </div>
+
+            <div id="panel-document" role="tabpanel" aria-labelledby="tab-document" hidden>
+                <label class="nb-dropzone" id="drop-zone" for="file-input">
+                    <span class="nb-badge nb-badge--main nb-badge--mono">PDF · DOCX · TXT · MD</span>
+                    <span class="nb-dropzone__title">Kéo thả tệp vào đây hoặc bấm để chọn tệp</span>
+                    <span class="nb-dropzone__hint" id="upload-status" role="status" aria-live="polite">Hỗ trợ .pdf, .docx, .txt, .md — tối đa 10 MB</span>
+                    <input type="file" id="file-input" accept=".pdf,.docx,.txt,.md" class="sr-only">
+                </label>
+            </div>
+
+            <div id="panel-url" role="tabpanel" aria-labelledby="tab-url" hidden>
+                <div class="nb-field">
+                    <label for="url-input" class="nb-label">Đường dẫn trang web cần kiểm tra</label>
+                    <input type="url" name="url" id="url-input" class="nb-input" placeholder="https://example.com/bai-viet" autocomplete="off" disabled>
+                    <p class="nb-hint">Hệ thống sẽ tải trang, trích xuất nội dung chính và chấm điểm.</p>
+                </div>
+            </div>
+
+            <div id="panel-site" role="tabpanel" aria-labelledby="tab-site" hidden>
+                <div class="nb-field">
+                    <label for="site-input" class="nb-label">Tên miền / Website cần soi dấu vết AI builder</label>
+                    <input type="text" id="site-input" class="nb-input" placeholder="example.com" autocomplete="off" inputmode="url">
+                    <p class="nb-hint">Tìm dấu vết của Lovable, v0, Bolt, Base44, Replit, Same, Emergent để lại trong HTML/header.</p>
+                </div>
+            </div>
+
+            <div class="nb-toolbar" id="form-toolbar">
+                <div class="nb-toolbar__left">
+                    <span class="nb-meta" id="tool-meta" aria-live="polite"></span>
+                    <label class="nb-checkbox-label" id="fast-toggle-wrap">
+                        <input type="checkbox" id="fast-mode" class="nb-checkbox">
+                        <span>Quét nhanh (giảm nửa số cửa sổ trên bài dài)</span>
+                    </label>
+                </div>
+                <div class="nb-actions">
+                    <button type="button" class="nb-btn nb-btn--neutral" id="sample-btn">Dùng mẫu thử</button>
+                    <button type="submit" class="nb-btn nb-btn--main" id="submit-btn">Phân tích văn bản</button>
+                </div>
+            </div>
+        </form>
+
+        {% if local_mode %}
+        <div id="panel-history" role="tabpanel" aria-labelledby="tab-history" hidden>
+            <div class="nb-section-head">
+                <h2 class="nb-title">Lịch sử quét cục bộ</h2>
+                <button type="button" class="nb-btn nb-btn--neutral nb-btn--sm" id="history-refresh">Tải lại</button>
+            </div>
+            <div id="history-list" class="nb-history-list">
+                <div class="nb-empty">Đang tải lịch sử…</div>
+            </div>
         </div>
-        <p class="sc-field__hint">Lưu ý: đây là bằng chứng dấu vết, không phải xác suất. Không thấy dấu vết không đồng nghĩa web được viết tay hoàn toàn.</p>
+        {% endif %}
+    </div>
+
+    <section class="nb-card nb-card--tinted nb-section" id="site-result" aria-live="polite" hidden>
+        <span class="nb-badge nb-badge--blue nb-badge--mono" id="site-result-host"></span>
+        <h2 class="nb-title" id="site-result-verdict" style="margin-top: 10px;"></h2>
+        <ul class="nb-evidence-list" id="site-result-evidence"></ul>
+        <p id="site-result-text" style="margin: 8px 0 0;"></p>
+        <div style="margin-top: 14px;">
+            <button type="button" class="nb-btn nb-btn--main" id="site-result-full" hidden>Chạy báo cáo đầy đủ {{ engines|length }} engine cho trang này</button>
+        </div>
+        <p class="nb-hint" style="margin-top: 10px;">Lưu ý: đây là bằng chứng dấu vết, không phải xác suất. Không thấy dấu vết không đồng nghĩa web được viết tay hoàn toàn.</p>
     </section>
 </section>
 
-<section class="sc-section">
-    <details class="sdv-9slice sdv-frame-wood sdv-panel sc-details">
+<section class="nb-section">
+    <details class="nb-accordion">
         <summary>
             <span>Thang điểm 5 mức &amp; danh sách {{ engines|length }} bộ kiểm tra</span>
-            <span class="sdv-tag sdv-tag--neutral">Xem chi tiết</span>
+            <span class="nb-accordion__right">
+                <span class="nb-badge nb-badge--mono">Chi tiết</span>
+                <svg class="nb-accordion__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </span>
         </summary>
-        <div class="sc-details__content">
-            <ul class="sc-bands-grid" role="list">
+        <div class="nb-accordion__body">
+            <ul class="nb-bands-grid" role="list">
                 {% set edges = [0] + bands + [100] %}
-                {% set tag_map = {'clean': 'green', 'low': 'green', 'suspicious': 'gold', 'likely': 'red', 'slop': 'red'} %}
                 {% for b in band_info %}
-                <li class="sdv-subcard">
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
-                        <span class="sdv-tag sdv-tag--{{ tag_map[b.key] }}">{{ b.label }}</span>
-                        <span class="sdv-tag sdv-tag--neutral">{{ edges[loop.index0]|int }}–{{ edges[loop.index]|int }}</span>
+                <li class="nb-band-card">
+                    <div class="nb-band-card__head">
+                        <span class="nb-badge nb-badge--{{ b.key }}">{{ b.label }}</span>
+                        <span class="nb-badge nb-badge--mono">{{ edges[loop.index0]|int }}–{{ edges[loop.index]|int }}</span>
                     </div>
-                    <p class="sdv-body-text">{{ b.desc }}</p>
+                    <p>{{ b.desc }}</p>
                 </li>
                 {% endfor %}
             </ul>
 
-            <hr class="sdv-divider">
-
-            <div class="sdv-subcard sc-table-wrap">
-                <table class="sc-table">
+            <div class="nb-table-wrap">
+                <table class="nb-table">
                     <thead>
                         <tr>
                             <th scope="col">Bộ kiểm tra</th>
-                            <th scope="col" class="sc-hide-sm">Nhóm</th>
+                            <th scope="col" class="nb-hide-sm">Nhóm</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for eng in engines %}
                         <tr>
                             <td>
-                                {% if eng.url %}<a class="sc-engine__name" href="{{ eng.url }}" target="_blank" rel="noopener noreferrer">{{ eng.name }}</a>{% else %}<span class="sc-engine__name">{{ eng.name }}</span>{% endif %}
-                                <span class="sc-engine__desc">{{ eng.description }}</span>
+                                {% if eng.url %}<a class="nb-engine__name" href="{{ eng.url }}" target="_blank" rel="noopener noreferrer">{{ eng.name }}</a>{% else %}<span class="nb-engine__name">{{ eng.name }}</span>{% endif %}
+                                <span class="nb-engine__desc">{{ eng.description }}</span>
                             </td>
-                            <td class="sc-hide-sm"><span class="sdv-tag sdv-tag--neutral">{{ eng.engine_type }}</span></td>
+                            <td class="nb-hide-sm"><span class="nb-badge nb-badge--mono">{{ eng.engine_type }}</span></td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -143,15 +149,14 @@
     </details>
 </section>
 
-<div id="queue-overlay" class="sdv-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="queue-title" hidden>
-    <div class="sdv-modal">
-        <div class="sdv-9slice sdv-frame-parchment sdv-card">
-            <h2 class="sdv-title" id="queue-title">Đang trong hàng đợi</h2>
-            <p class="sdv-body-text" id="queue-desc" style="margin: 10px 0;">Các engine đang bận. Báo cáo sẽ tự mở ngay khi đến lượt bạn.</p>
-            <p class="sc-meta" id="queue-wait"></p>
-            <div style="margin-top: 14px;">
-                <button type="button" class="sdv-9slice sdv-frame-btn sdv-btn sdv-btn--bold" id="queue-cancel">Hủy</button>
-            </div>
+<div id="queue-overlay" class="nb-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="queue-title" hidden>
+    <div class="nb-dialog">
+        <span class="nb-badge nb-badge--main nb-badge--mono">HÀNG ĐỢI</span>
+        <h2 class="nb-title" id="queue-title" style="margin-top: 10px;">Đang trong hàng đợi</h2>
+        <p id="queue-desc" style="margin: 10px 0;">Các engine đang bận. Báo cáo sẽ tự mở ngay khi đến lượt bạn.</p>
+        <p class="nb-meta" id="queue-wait"></p>
+        <div style="margin-top: 16px;">
+            <button type="button" class="nb-btn nb-btn--neutral" id="queue-cancel">Hủy</button>
         </div>
     </div>
 </div>
