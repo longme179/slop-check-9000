@@ -98,7 +98,7 @@ For NVIDIA CUDA acceleration, install the matching CUDA PyTorch wheel before or 
 ### 2. Run Locally
 
 ```bash
-SLOPTOTAL_LOCAL_MODE=1 SLOPTOTAL_DEVICE=cuda \
+SLOPCHECK_LOCAL_MODE=1 SLOPCHECK_DEVICE=cuda \
   .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
@@ -135,7 +135,7 @@ Interactive Swagger UI is served at **`http://127.0.0.1:8000/docs`** (with a sti
 | `GET /api/report/{id}` | Fetch a saved JSON report |
 | `GET /api/stream/{id}` | Stream live engine results via Server-Sent Events (SSE) |
 | `GET /health` | Server, database, queue, and engine health status |
-| `GET /api/local/status` | Live VRAM usage, dtype, and preload progress (`SLOPTOTAL_LOCAL_MODE=1`) |
+| `GET /api/local/status` | Live VRAM usage, dtype, and preload progress (`SLOPCHECK_LOCAL_MODE=1`) |
 | `POST /api/local/vram/unload` | Release all PyTorch models from VRAM/RAM (Sleep GPU) |
 | `POST /api/local/vram/warmup` | Reload core models back onto GPU |
 | `POST /api/local/shutdown` | Release all memory and stop the local server (localhost-only) |
@@ -163,38 +163,38 @@ slop-check-9000/
 
 | Variable | Purpose |
 | :--- | :--- |
-| `SLOPTOTAL_LOCAL_MODE` | Enable local desktop HUD, history, Sleep GPU, and `/api/local/shutdown` (`1`/`0`) |
-| `SLOPTOTAL_DEVICE` | Compute device (`auto`, `cuda`, `cpu`, `mps`) |
-| `SLOPTOTAL_CUDA_DTYPE` | CUDA weight precision (`auto` picks `bfloat16` on `<10 GB` GPUs; or `bf16`/`fp16`/`fp32`) |
-| `SLOPTOTAL_VRAM_RESERVE_MB` | Free VRAM headroom (MiB) kept before CPU spillover (default `1024`; `768` recommended on 6 GB GPUs) |
-| `SLOPTOTAL_PID_FILE` | Path to launcher PID file cleaned up automatically on server exit |
-| `SLOPTOTAL_PROFILE` | Hardware concurrency profile override (`auto`, `small`, `medium`, `large`, etc.) |
-| `SLOPTOTAL_DATA_DIR` | Directory storing the SQLite database |
-| `SLOPTOTAL_DB_NAME` | SQLite database filename inside `SLOPTOTAL_DATA_DIR` |
-| `SLOPTOTAL_DB_TIMEOUT` | SQLite connection timeout (seconds) |
-| `SLOPTOTAL_DB_BUSY_TIMEOUT` | SQLite busy timeout (milliseconds) |
-| `SLOPTOTAL_CACHE_ENABLED` | Enable/disable cached report reuse (`1`/`0`) |
-| `SLOPTOTAL_RETENTION_DAYS` | Auto-purge reports older than N days (`0` disables purging) |
-| `SLOPTOTAL_TORCH_THREADS` | PyTorch intra-op CPU thread count |
-| `SLOPTOTAL_RESERVED_CORES` | CPU cores reserved away from worker pools |
-| `SLOPTOTAL_FULL_WORKERS` | Thread pool size for full scans |
-| `SLOPTOTAL_SHORT_WORKERS` | Thread pool size for short-text scans |
-| `SLOPTOTAL_SNIPPET_WORKERS` | Thread pool size for quick/snippet scans |
-| `SLOPTOTAL_BACKGROUND_WORKERS` | Thread pool size for background tasks |
-| `SLOPTOTAL_MAX_CONCURRENT_FULL` | Max concurrent full-lane analyses |
-| `SLOPTOTAL_MAX_CONCURRENT_SHORT` | Max concurrent short-lane analyses |
-| `SLOPTOTAL_MAX_CONCURRENT_SNIPPET` | Max concurrent snippet/quick analyses |
-| `SLOPTOTAL_SHORT_LANE_WORDS` | Word-count threshold routing into the short lane |
-| `SLOPTOTAL_POOL_FAKESPOT` | Optional worker pool size override |
-| `SLOPTOTAL_ALLOW_PRIVATE_URLS` | Allow URL scraping of private/LAN IP ranges (`0` by default) |
-| `SLOPTOTAL_FIRST_PARTY_ORIGINS` | Allowed CORS origin regex |
-| `SLOPTOTAL_DIRECT_DAILY_LIMIT` | Optional daily rate limit for direct API callers (`0` = unlimited) |
-| `SLOPTOTAL_WEB_FAST_ONNX` | Enable optional ONNX fast-mode classifier (`1`/`0`) |
-| `SLOPTOTAL_FAST_ONNX_DIR` | Directory containing optional fast ONNX model files |
-| `SLOPTOTAL_FAST_QUEUE` | Queue capacity for the optional fast ONNX lane |
-| `SLOPTOTAL_FAST_RESERVED_CPUS` | CPU affinity list reserved for the optional fast ONNX engine |
-| `SLOPTOTAL_FAST_FIRST_FULL_LANGS` | Languages routed directly to full scan in fast-first mode |
-| `SLOPTOTAL_FAST_FIRST_UNSURE` | Uncertainty score band triggering automatic full follow-up |
+| `SLOPCHECK_LOCAL_MODE` | Enable local desktop HUD, history, Sleep GPU, and `/api/local/shutdown` (`1`/`0`) |
+| `SLOPCHECK_DEVICE` | Compute device (`auto`, `cuda`, `cpu`, `mps`) |
+| `SLOPCHECK_CUDA_DTYPE` | CUDA weight precision (`auto` picks `bfloat16` on `<10 GB` GPUs; or `bf16`/`fp16`/`fp32`) |
+| `SLOPCHECK_VRAM_RESERVE_MB` | Free VRAM headroom (MiB) kept before CPU spillover (default `1024`; `768` recommended on 6 GB GPUs) |
+| `SLOPCHECK_PID_FILE` | Path to launcher PID file cleaned up automatically on server exit |
+| `SLOPCHECK_PROFILE` | Hardware concurrency profile override (`auto`, `small`, `medium`, `large`, etc.) |
+| `SLOPCHECK_DATA_DIR` | Directory storing the SQLite database |
+| `SLOPCHECK_DB_NAME` | SQLite database filename inside `SLOPCHECK_DATA_DIR` |
+| `SLOPCHECK_DB_TIMEOUT` | SQLite connection timeout (seconds) |
+| `SLOPCHECK_DB_BUSY_TIMEOUT` | SQLite busy timeout (milliseconds) |
+| `SLOPCHECK_CACHE_ENABLED` | Enable/disable cached report reuse (`1`/`0`) |
+| `SLOPCHECK_RETENTION_DAYS` | Auto-purge reports older than N days (`0` disables purging) |
+| `SLOPCHECK_TORCH_THREADS` | PyTorch intra-op CPU thread count |
+| `SLOPCHECK_RESERVED_CORES` | CPU cores reserved away from worker pools |
+| `SLOPCHECK_FULL_WORKERS` | Thread pool size for full scans |
+| `SLOPCHECK_SHORT_WORKERS` | Thread pool size for short-text scans |
+| `SLOPCHECK_SNIPPET_WORKERS` | Thread pool size for quick/snippet scans |
+| `SLOPCHECK_BACKGROUND_WORKERS` | Thread pool size for background tasks |
+| `SLOPCHECK_MAX_CONCURRENT_FULL` | Max concurrent full-lane analyses |
+| `SLOPCHECK_MAX_CONCURRENT_SHORT` | Max concurrent short-lane analyses |
+| `SLOPCHECK_MAX_CONCURRENT_SNIPPET` | Max concurrent snippet/quick analyses |
+| `SLOPCHECK_SHORT_LANE_WORDS` | Word-count threshold routing into the short lane |
+| `SLOPCHECK_POOL_FAKESPOT` | Optional worker pool size override |
+| `SLOPCHECK_ALLOW_PRIVATE_URLS` | Allow URL scraping of private/LAN IP ranges (`0` by default) |
+| `SLOPCHECK_FIRST_PARTY_ORIGINS` | Allowed CORS origin regex |
+| `SLOPCHECK_DIRECT_DAILY_LIMIT` | Optional daily rate limit for direct API callers (`0` = unlimited) |
+| `SLOPCHECK_WEB_FAST_ONNX` | Enable optional ONNX fast-mode classifier (`1`/`0`) |
+| `SLOPCHECK_FAST_ONNX_DIR` | Directory containing optional fast ONNX model files |
+| `SLOPCHECK_FAST_QUEUE` | Queue capacity for the optional fast ONNX lane |
+| `SLOPCHECK_FAST_RESERVED_CPUS` | CPU affinity list reserved for the optional fast ONNX engine |
+| `SLOPCHECK_FAST_FIRST_FULL_LANGS` | Languages routed directly to full scan in fast-first mode |
+| `SLOPCHECK_FAST_FIRST_UNSURE` | Uncertainty score band triggering automatic full follow-up |
 
 ## License
 

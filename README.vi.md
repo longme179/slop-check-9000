@@ -98,7 +98,7 @@ pip install -r requirements.txt
 ### 2. Khởi chạy Cục bộ
 
 ```bash
-SLOPTOTAL_LOCAL_MODE=1 SLOPTOTAL_DEVICE=cuda \
+SLOPCHECK_LOCAL_MODE=1 SLOPCHECK_DEVICE=cuda \
   .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
@@ -135,7 +135,7 @@ Giao diện Swagger tương tác nằm tại **`http://127.0.0.1:8000/docs`** (c
 | `GET /api/report/{id}` | Lấy lại báo cáo JSON đã lưu |
 | `GET /api/stream/{id}` | Stream kết quả từng engine theo thời gian thực qua SSE |
 | `GET /health` | Trạng thái server, cơ sở dữ liệu, hàng đợi và các engine |
-| `GET /api/local/status` | Thông số VRAM, dtype và tiến độ nạp model (`SLOPTOTAL_LOCAL_MODE=1`) |
+| `GET /api/local/status` | Thông số VRAM, dtype và tiến độ nạp model (`SLOPCHECK_LOCAL_MODE=1`) |
 | `POST /api/local/vram/unload` | Giải phóng toàn bộ model PyTorch khỏi VRAM/RAM (Ngủ GPU) |
 | `POST /api/local/vram/warmup` | Nạp lại các model nền lên GPU |
 | `POST /api/local/shutdown` | Giải phóng bộ nhớ và tắt tiến trình server cục bộ (chỉ localhost) |
@@ -144,7 +144,7 @@ Giao diện Swagger tương tác nằm tại **`http://127.0.0.1:8000/docs`** (c
 
 ## Cấu hình Biến môi trường
 
-Xem bảng biến môi trường đầy đủ (`SLOPTOTAL_*`) trong [README.md](README.md#configuration) hoặc tệp mẫu [.env.example](.env.example).
+Xem bảng biến môi trường đầy đủ (`SLOPCHECK_*`) trong [README.md](README.md#configuration) hoặc tệp mẫu [.env.example](.env.example).
 
 ## Giấy phép
 

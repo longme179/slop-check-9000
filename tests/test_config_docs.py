@@ -7,7 +7,7 @@ from pathlib import Path
 def test_application_environment_variables_are_documented() -> None:
     root = Path(__file__).resolve().parents[1]
     pattern = re.compile(
-        r"""os\.(?:getenv|environ\.get)\(\s*["'](SLOPTOTAL_[A-Z0-9_]+)["']"""
+        r"""os\.(?:getenv|environ\.get)\(\s*["'](SLOPCHECK_[A-Z0-9_]+)["']"""
     )
     variables = {
         name

@@ -5,7 +5,7 @@ against SlopBench, Multilingual-14, HC3, MAGE, and RAID. Runs on CPU via
 onnxruntime (294 MB INT8 weights) with human-anchored band_knots calibration
 (0.992 SlopBench EN AUC, 0.953 across 14 languages, 0/87 classics FP).
 
-Loads strictly from local disk (SLOPTOTAL_FAST_ONNX_DIR); never triggers network
+Loads strictly from local disk (SLOPCHECK_FAST_ONNX_DIR); never triggers network
 downloads inside request paths. Caches load failures for a cooldown window so
 missing or corrupt weights fall back immediately without lock contention.
 """
@@ -161,7 +161,7 @@ def is_fast_onnx_available() -> bool:
         return False
     if _session is not None:
         return True
-    local_dir = os.getenv("SLOPTOTAL_FAST_ONNX_DIR", "").strip()
+    local_dir = os.getenv("SLOPCHECK_FAST_ONNX_DIR", "").strip()
     if not local_dir:
         return False
     base = Path(local_dir)
@@ -189,7 +189,7 @@ def calibrate_logit(logit: float, band_knots: list[list[float]]) -> float:
 
 
 def _load_model():
-    """Load the INT8 ONNX session, tokenizer, and calibration knots from SLOPTOTAL_FAST_ONNX_DIR.
+    """Load the INT8 ONNX session, tokenizer, and calibration knots from SLOPCHECK_FAST_ONNX_DIR.
 
     Never downloads from Hugging Face Hub during requests. Uses its own load lock
     (never app.model_pool.LOAD_LOCK) and caches failures for _LOAD_RETRY_SECS.
@@ -216,10 +216,10 @@ def _load_model():
             raise RuntimeError(f"Fast ONNX unavailable (cooldown): {_load_last_error}")
 
         try:
-            local_dir = os.getenv("SLOPTOTAL_FAST_ONNX_DIR", "").strip()
+            local_dir = os.getenv("SLOPCHECK_FAST_ONNX_DIR", "").strip()
             if not local_dir:
                 raise FileNotFoundError(
-                    "SLOPTOTAL_FAST_ONNX_DIR is not set (network downloads disabled in request path)"
+                    "SLOPCHECK_FAST_ONNX_DIR is not set (network downloads disabled in request path)"
                 )
             base = Path(local_dir)
             paths = {rel: base / rel for rel in _REQUIRED_META}

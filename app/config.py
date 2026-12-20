@@ -8,27 +8,27 @@ TEMPLATES_DIR = PROJECT_ROOT / "web" / "templates"
 STATIC_DIR = PROJECT_ROOT / "web" / "static"
 
 # Database settings (configurable via environment)
-DATA_DIR = Path(os.getenv("SLOPTOTAL_DATA_DIR", str(BASE_DIR.parent / "data")))
-DATABASE_PATH = DATA_DIR / os.getenv("SLOPTOTAL_DB_NAME", "sloptotal.db")
-CACHE_ENABLED = os.getenv("SLOPTOTAL_CACHE_ENABLED", "true").lower() in (
+DATA_DIR = Path(os.getenv("SLOPCHECK_DATA_DIR", str(BASE_DIR.parent / "data")))
+DATABASE_PATH = DATA_DIR / os.getenv("SLOPCHECK_DB_NAME", "slopcheck.db")
+CACHE_ENABLED = os.getenv("SLOPCHECK_CACHE_ENABLED", "true").lower() in (
     "true",
     "1",
     "yes",
 )
 
 # Database connection settings
-DB_TIMEOUT = float(os.getenv("SLOPTOTAL_DB_TIMEOUT", "30.0"))  # seconds
-DB_BUSY_TIMEOUT = int(os.getenv("SLOPTOTAL_DB_BUSY_TIMEOUT", "5000"))  # milliseconds
+DB_TIMEOUT = float(os.getenv("SLOPCHECK_DB_TIMEOUT", "30.0"))  # seconds
+DB_BUSY_TIMEOUT = int(os.getenv("SLOPCHECK_DB_BUSY_TIMEOUT", "5000"))  # milliseconds
 
 # Browser origins of the site and the extension: CORS, and calls that the direct
 # API quota does not count.
 FIRST_PARTY_ORIGINS = os.getenv(
-    "SLOPTOTAL_FIRST_PARTY_ORIGINS",
+    "SLOPCHECK_FIRST_PARTY_ORIGINS",
     r"^(chrome-extension://.*|http://localhost(:\d+)?|http://127\.0\.0\.1(:\d+)?)$",
 )
 # Analyses per client IP per UTC day for calls from anywhere else (0 = no limit).
 # See app/direct_quota.py.
-DIRECT_DAILY_LIMIT = int(os.getenv("SLOPTOTAL_DIRECT_DAILY_LIMIT", "0"))
+DIRECT_DAILY_LIMIT = int(os.getenv("SLOPCHECK_DIRECT_DAILY_LIMIT", "0"))
 
 # Every Hugging Face model an engine loads, pinned to the exact commit the
 # calibration in app/calibration.json was fitted on. Without a pin a cold start
@@ -48,9 +48,9 @@ MODEL_REVISIONS = {
 }
 
 # Opt-in fast ONNX path for web fast=True scans and /api/quick-score.
-# Set SLOPTOTAL_WEB_FAST_ONNX=1 after deploying frontend support for the
+# Set SLOPCHECK_WEB_FAST_ONNX=1 after deploying frontend support for the
 # SlopTotal Multilingual Fast engine key.
-FAST_ONNX_ENABLED = os.getenv("SLOPTOTAL_WEB_FAST_ONNX", "0").lower() in (
+FAST_ONNX_ENABLED = os.getenv("SLOPCHECK_WEB_FAST_ONNX", "0").lower() in (
     "1",
     "true",
     "yes",
@@ -65,9 +65,9 @@ def _flag(name: str) -> bool:
 # mode="auto" gets the fast model's verdict at once, the cheap engines fill
 # the table in a background lane, and the rest run on request. Off by
 # default: a home instance has no queue to cut, and the fast model is not part
-# of the default download. Needs SLOPTOTAL_WEB_FAST_ONNX. /api/analyze and
+# of the default download. Needs SLOPCHECK_WEB_FAST_ONNX. /api/analyze and
 # every other endpoint are not affected either way.
-FAST_FIRST_ENABLED = _flag("SLOPTOTAL_WEB_FAST_FIRST")
+FAST_FIRST_ENABLED = _flag("SLOPCHECK_WEB_FAST_FIRST")
 # Languages (codes of app/language.py) whose web default stays the full
 # analysis: on Multilingual-14 fast-first left clearly more of their AI text
 # under 30 than the full analysis does, or (Hindi) neither separates it
@@ -75,7 +75,7 @@ FAST_FIRST_ENABLED = _flag("SLOPTOTAL_WEB_FAST_FIRST")
 FAST_FIRST_FULL_LANGS = frozenset(
     code.strip().lower()
     for code in os.getenv(
-        "SLOPTOTAL_FAST_FIRST_FULL_LANGS", "ar,de,hi,it,ko,nl,pl,tr"
+        "SLOPCHECK_FAST_FIRST_FULL_LANGS", "ar,de,hi,it,ko,nl,pl,tr"
     ).split(",")
     if code.strip()
 )
@@ -94,7 +94,7 @@ _UNSURE_DEFAULT = "24-55"
 
 
 def _unsure_range(raw: str | None) -> tuple[float, float] | None:
-    """SLOPTOTAL_FAST_FIRST_UNSURE: a range, or "off" for none. A value that
+    """SLOPCHECK_FAST_FIRST_UNSURE: a range, or "off" for none. A value that
     is neither (a dash typed as "–", "24,55", an empty string) keeps the
     default and says so in the log: a typo must not switch the rule off."""
     if raw is None:
@@ -104,7 +104,7 @@ def _unsure_range(raw: str | None) -> tuple[float, float] | None:
     parsed = _score_range(raw)
     if parsed is None:
         logging.getLogger("sloptotal.config").warning(
-            "SLOPTOTAL_FAST_FIRST_UNSURE=%r is not a range like 24-55 nor 'off': "
+            "SLOPCHECK_FAST_FIRST_UNSURE=%r is not a range like 24-55 nor 'off': "
             "using %s",
             raw,
             _UNSURE_DEFAULT,
@@ -120,11 +120,11 @@ def _unsure_range(raw: str | None) -> tuple[float, float] | None:
 # the fast model is almost never looking at human text, under 24 rarely at AI
 # text the ensemble would flag, and about half of all AI text lands in between.
 # "off" turns this off.
-FAST_FIRST_UNSURE = _unsure_range(os.getenv("SLOPTOTAL_FAST_FIRST_UNSURE"))
+FAST_FIRST_UNSURE = _unsure_range(os.getenv("SLOPCHECK_FAST_FIRST_UNSURE"))
 # Reports whose background engines run at the same time (one thread each).
 # 0 turns the background lane off: everything past the instant checks waits for
 # "run the full analysis".
-BACKGROUND_WORKERS = max(0, int(os.getenv("SLOPTOTAL_BACKGROUND_WORKERS", "2")))
+BACKGROUND_WORKERS = max(0, int(os.getenv("SLOPCHECK_BACKGROUND_WORKERS", "2")))
 
 # Verdict band boundaries, set from the measured score distributions rather than
 # round numbers. See tests/eval/FINDINGS.md (2026-07-25).

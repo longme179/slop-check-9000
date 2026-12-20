@@ -6,15 +6,15 @@
 # and configures itself for optimal performance.
 #
 # Override any setting with environment variables:
-#   SLOPTOTAL_DEVICE=cuda ./scripts/start.sh         # Use NVIDIA CUDA GPU
-#   SLOPTOTAL_DEVICE=cpu ./scripts/start.sh          # Force CPU mode
-#   SLOPTOTAL_TORCH_THREADS=4 ./scripts/start.sh     # Override thread count
+#   SLOPCHECK_DEVICE=cuda ./scripts/start.sh         # Use NVIDIA CUDA GPU
+#   SLOPCHECK_DEVICE=cpu ./scripts/start.sh          # Force CPU mode
+#   SLOPCHECK_TORCH_THREADS=4 ./scripts/start.sh     # Override thread count
 
 set -e
 cd "$(dirname "$0")/.."
 
-PORT="${SLOPTOTAL_PORT:-8000}"
-HOST="${SLOPTOTAL_HOST:-127.0.0.1}"
+PORT="${SLOPCHECK_PORT:-8000}"
+HOST="${SLOPCHECK_HOST:-127.0.0.1}"
 
 echo ""
 echo "  Starting Slop-Check 9000..."

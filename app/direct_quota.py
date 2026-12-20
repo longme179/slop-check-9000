@@ -1,6 +1,6 @@
 """Optional daily quota for direct API calls outside first-party origins.
 
-Off by default (`SLOPTOTAL_DIRECT_DAILY_LIMIT=0`), so local/self-hosted
+Off by default (`SLOPCHECK_DIRECT_DAILY_LIMIT=0`), so local/self-hosted
 instances are not affected. A request counts as first party when its Origin
 header matches FIRST_PARTY_ORIGINS.
 """

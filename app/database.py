@@ -17,8 +17,8 @@ from app.schemas import AnalysisReport, EngineResult, Verdict
 log = logging.getLogger("sloptotal.database")
 
 # Retention window for stored reports, in days. Default 0 keeps reports
-# indefinitely; set SLOPTOTAL_RETENTION_DAYS=N (e.g. 30) to auto-purge after N days.
-REPORT_RETENTION_DAYS = int(os.getenv("SLOPTOTAL_RETENTION_DAYS", "0"))
+# indefinitely; set SLOPCHECK_RETENTION_DAYS=N (e.g. 30) to auto-purge after N days.
+REPORT_RETENTION_DAYS = int(os.getenv("SLOPCHECK_RETENTION_DAYS", "0"))
 
 # Thread-local storage for sync connections (used in ThreadPoolExecutor callbacks)
 _thread_local = threading.local()
@@ -171,7 +171,7 @@ async def init_database() -> None:
 async def purge_expired_reports(retention_days: int | None = None) -> int:
     """Delete reports past the configured retention window, if enabled.
 
-    When SLOPTOTAL_RETENTION_DAYS is 0 (the default), purging is disabled and
+    When SLOPCHECK_RETENTION_DAYS is 0 (the default), purging is disabled and
     stored reports are kept indefinitely. Set a positive number of days to
     auto-delete older reports and scan_log rows while keeping report_feedback.
 

@@ -9,5 +9,5 @@ import tempfile
 
 # Must be set before app modules are imported: config reads them at import time,
 # and autoconfig would otherwise size worker pools from the CI runner.
-os.environ.setdefault("SLOPTOTAL_PROFILE", "lite")
-os.environ.setdefault("SLOPTOTAL_DATA_DIR", tempfile.mkdtemp(prefix="sloptotal-test-"))
+os.environ.setdefault("SLOPCHECK_PROFILE", "lite")
+os.environ.setdefault("SLOPCHECK_DATA_DIR", tempfile.mkdtemp(prefix="sloptotal-test-"))

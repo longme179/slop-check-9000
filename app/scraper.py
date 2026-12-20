@@ -97,7 +97,7 @@ def extract_html_features(html: str) -> dict:
 
 # Self-hosters scanning their own intranet can opt out of the private-address
 # guard; the public API must never fetch internal or cloud-metadata addresses.
-ALLOW_PRIVATE_URLS = os.getenv("SLOPTOTAL_ALLOW_PRIVATE_URLS", "").lower() in (
+ALLOW_PRIVATE_URLS = os.getenv("SLOPCHECK_ALLOW_PRIVATE_URLS", "").lower() in (
     "1",
     "true",
     "yes",

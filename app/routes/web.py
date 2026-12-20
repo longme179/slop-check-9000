@@ -421,7 +421,7 @@ async def api_web_analyze(request: Request, req: WebAnalyzeRequest):
                         status_code=429,
                     )
                 # A scan that left the choice to the server and found the fast
-                # lane full (SLOPTOTAL_FAST_QUEUE) waits for a full analysis
+                # lane full (SLOPCHECK_FAST_QUEUE) waits for a full analysis
                 # in the normal queue, as it did before fast-first: that cap
                 # keeps turning away only those who asked for the fast mode.
 

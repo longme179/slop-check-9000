@@ -6,16 +6,16 @@ REM The server auto-detects your hardware (CPU cores, RAM, GPU)
 REM and configures itself for optimal performance.
 REM
 REM Override any setting with environment variables:
-REM   set SLOPTOTAL_DEVICE=cuda ^& scripts\start.bat        Use NVIDIA CUDA GPU
-REM   set SLOPTOTAL_DEVICE=cpu ^& scripts\start.bat         Force CPU mode
-REM   set SLOPTOTAL_TORCH_THREADS=4 ^& scripts\start.bat    Override thread count
+REM   set SLOPCHECK_DEVICE=cuda ^& scripts\start.bat        Use NVIDIA CUDA GPU
+REM   set SLOPCHECK_DEVICE=cpu ^& scripts\start.bat         Force CPU mode
+REM   set SLOPCHECK_TORCH_THREADS=4 ^& scripts\start.bat    Override thread count
 
 setlocal
 pushd "%~dp0.."
 
-set "PORT=%SLOPTOTAL_PORT%"
+set "PORT=%SLOPCHECK_PORT%"
 if not defined PORT set "PORT=8000"
-set "HOST=%SLOPTOTAL_HOST%"
+set "HOST=%SLOPCHECK_HOST%"
 if not defined HOST set "HOST=127.0.0.1"
 
 echo.

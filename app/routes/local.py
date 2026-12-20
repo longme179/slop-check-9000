@@ -1,6 +1,6 @@
 """Local desktop API routes: VRAM HUD, Sleep/Wake GPU, and personal scan history.
 
-Disabled by default (returns 404) unless SLOPTOTAL_LOCAL_MODE=1 is set, so
+Disabled by default (returns 404) unless SLOPCHECK_LOCAL_MODE=1 is set, so
 public deployments never expose local history or GPU controls.
 """
 
@@ -25,7 +25,7 @@ _LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost"}
 
 
 def _is_local_mode() -> bool:
-    return os.getenv("SLOPTOTAL_LOCAL_MODE", "").strip().lower() in {
+    return os.getenv("SLOPCHECK_LOCAL_MODE", "").strip().lower() in {
         "1",
         "true",
         "yes",

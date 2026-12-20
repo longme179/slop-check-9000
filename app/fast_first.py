@@ -1,7 +1,7 @@
 """Fast-first analysis for the web: a verdict at once, the engine table after it.
 
 A full analysis costs minutes of CPU and, on a busy server, a wait in the
-queue; the fast model answers in a second. With SLOPTOTAL_WEB_FAST_FIRST a web
+queue; the fast model answers in a second. With SLOPCHECK_WEB_FAST_FIRST a web
 scan that asks for mode="auto" therefore runs in three steps on one report:
 
 1. **At once.** The fast model and the six instant checks (the existing fast
@@ -151,7 +151,7 @@ def wanted(text: str, explicit: bool = False) -> bool:
 
 def unsure(fast_score: float | None) -> bool:
     """Whether a fast score (0-100) is in the range where the fast model's
-    verdict is not relied on (SLOPTOTAL_FAST_FIRST_UNSURE)."""
+    verdict is not relied on (SLOPCHECK_FAST_FIRST_UNSURE)."""
     if FAST_FIRST_UNSURE is None or fast_score is None:
         return False
     low, high = FAST_FIRST_UNSURE

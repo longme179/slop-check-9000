@@ -1,6 +1,6 @@
 """Keep CPUs free for the fast ONNX model, so heavy analyses can never starve it.
 
-With SLOPTOTAL_FAST_RESERVED_CPUS=N (N > 0), apply() splits the CPUs this
+With SLOPCHECK_FAST_RESERVED_CPUS=N (N > 0), apply() splits the CPUs this
 process may run on (os.sched_getaffinity, i.e. the container's cpuset) in two:
 the last N go to the fast model, the rest to everything else. It then pins the
 calling thread (the main thread, at import of app.main, before torch starts any
@@ -49,11 +49,11 @@ def split_cpus(
 
 
 def reserved_from_env() -> int:
-    raw = os.getenv("SLOPTOTAL_FAST_RESERVED_CPUS", "0").strip() or "0"
+    raw = os.getenv("SLOPCHECK_FAST_RESERVED_CPUS", "0").strip() or "0"
     try:
         return max(0, int(raw))
     except ValueError:
-        log.warning(f"Ignoring SLOPTOTAL_FAST_RESERVED_CPUS={raw!r}: not an integer")
+        log.warning(f"Ignoring SLOPCHECK_FAST_RESERVED_CPUS={raw!r}: not an integer")
         return 0
 
 

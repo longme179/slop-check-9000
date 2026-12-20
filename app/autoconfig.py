@@ -62,7 +62,7 @@ def detect_hardware() -> dict:
 def choose_profile(hw: dict) -> str:
     """Choose a configuration profile based on hardware."""
     # Explicit override
-    explicit = os.getenv("SLOPTOTAL_PROFILE")
+    explicit = os.getenv("SLOPCHECK_PROFILE")
     if explicit and explicit in ("lite", "standard", "performance"):
         return explicit
 
@@ -82,55 +82,55 @@ def compute_config(hw: dict, profile: str) -> dict:
     if hw["cuda_available"] and hw["gpu_vram_gb"] >= 4.0:
         config["device"] = "cuda"
         # GPU handles concurrency natively — no need for CPU pool replicas
-        config["SLOPTOTAL_TORCH_THREADS"] = "1"
-        config["SLOPTOTAL_POOL_BERT_RAID"] = "1"
-        config["SLOPTOTAL_POOL_E5"] = "1"
-        config["SLOPTOTAL_POOL_FAKESPOT"] = "1"
-        config["SLOPTOTAL_POOL_TMR"] = "1"
-        config["SLOPTOTAL_SNIPPET_WORKERS"] = str(min(4, hw["cpu_count"]))
-        config["SLOPTOTAL_FULL_WORKERS"] = str(min(8, hw["cpu_count"]))
+        config["SLOPCHECK_TORCH_THREADS"] = "1"
+        config["SLOPCHECK_POOL_BERT_RAID"] = "1"
+        config["SLOPCHECK_POOL_E5"] = "1"
+        config["SLOPCHECK_POOL_FAKESPOT"] = "1"
+        config["SLOPCHECK_POOL_TMR"] = "1"
+        config["SLOPCHECK_SNIPPET_WORKERS"] = str(min(4, hw["cpu_count"]))
+        config["SLOPCHECK_FULL_WORKERS"] = str(min(8, hw["cpu_count"]))
     else:
         config["device"] = "cpu"
-        config["SLOPTOTAL_TORCH_THREADS"] = "1"
+        config["SLOPCHECK_TORCH_THREADS"] = "1"
 
         if profile == "performance":
             # 16GB+ RAM: can afford pool replicas
             usable = max(hw["cpu_count"] - 2, 2)
             pool = "2" if hw["ram_gb"] >= 32 else "1"
-            config["SLOPTOTAL_POOL_BERT_RAID"] = pool
-            config["SLOPTOTAL_POOL_E5"] = pool
-            config["SLOPTOTAL_POOL_FAKESPOT"] = pool
-            config["SLOPTOTAL_POOL_TMR"] = pool
-            config["SLOPTOTAL_SNIPPET_WORKERS"] = str(min(4, usable))
-            config["SLOPTOTAL_FULL_WORKERS"] = str(usable)
+            config["SLOPCHECK_POOL_BERT_RAID"] = pool
+            config["SLOPCHECK_POOL_E5"] = pool
+            config["SLOPCHECK_POOL_FAKESPOT"] = pool
+            config["SLOPCHECK_POOL_TMR"] = pool
+            config["SLOPCHECK_SNIPPET_WORKERS"] = str(min(4, usable))
+            config["SLOPCHECK_FULL_WORKERS"] = str(usable)
         elif profile == "standard":
             # 8-16GB: all engines, single copies
             usable = max(hw["cpu_count"] - 2, 2)
-            config["SLOPTOTAL_POOL_BERT_RAID"] = "1"
-            config["SLOPTOTAL_POOL_E5"] = "1"
-            config["SLOPTOTAL_POOL_FAKESPOT"] = "1"
-            config["SLOPTOTAL_POOL_TMR"] = "1"
-            config["SLOPTOTAL_SNIPPET_WORKERS"] = str(min(3, usable))
-            config["SLOPTOTAL_FULL_WORKERS"] = str(min(6, usable))
+            config["SLOPCHECK_POOL_BERT_RAID"] = "1"
+            config["SLOPCHECK_POOL_E5"] = "1"
+            config["SLOPCHECK_POOL_FAKESPOT"] = "1"
+            config["SLOPCHECK_POOL_TMR"] = "1"
+            config["SLOPCHECK_SNIPPET_WORKERS"] = str(min(3, usable))
+            config["SLOPCHECK_FULL_WORKERS"] = str(min(6, usable))
         else:
             # lite: minimal
-            config["SLOPTOTAL_POOL_BERT_RAID"] = "1"
-            config["SLOPTOTAL_POOL_E5"] = "1"
-            config["SLOPTOTAL_POOL_FAKESPOT"] = "1"
-            config["SLOPTOTAL_POOL_TMR"] = "1"
-            config["SLOPTOTAL_SNIPPET_WORKERS"] = "2"
-            config["SLOPTOTAL_FULL_WORKERS"] = "2"
+            config["SLOPCHECK_POOL_BERT_RAID"] = "1"
+            config["SLOPCHECK_POOL_E5"] = "1"
+            config["SLOPCHECK_POOL_FAKESPOT"] = "1"
+            config["SLOPCHECK_POOL_TMR"] = "1"
+            config["SLOPCHECK_SNIPPET_WORKERS"] = "2"
+            config["SLOPCHECK_FULL_WORKERS"] = "2"
 
     # Concurrency guards — relaxed for single-user, tight for multi-user
     if profile == "lite":
-        config["SLOPTOTAL_MAX_CONCURRENT_FULL"] = "1"
-        config["SLOPTOTAL_MAX_CONCURRENT_SNIPPET"] = "2"
+        config["SLOPCHECK_MAX_CONCURRENT_FULL"] = "1"
+        config["SLOPCHECK_MAX_CONCURRENT_SNIPPET"] = "2"
     else:
-        config["SLOPTOTAL_MAX_CONCURRENT_FULL"] = "2"
-        config["SLOPTOTAL_MAX_CONCURRENT_SNIPPET"] = "4"
+        config["SLOPCHECK_MAX_CONCURRENT_FULL"] = "2"
+        config["SLOPCHECK_MAX_CONCURRENT_SNIPPET"] = "4"
 
     # Reserved cores
-    config["SLOPTOTAL_RESERVED_CORES"] = "2"
+    config["SLOPCHECK_RESERVED_CORES"] = "2"
 
     return config
 
@@ -156,7 +156,7 @@ def get_device() -> str:
 
     import torch
 
-    explicit = os.getenv("SLOPTOTAL_DEVICE")
+    explicit = os.getenv("SLOPCHECK_DEVICE")
     if explicit and explicit in ("cuda", "cpu"):
         _device = explicit
     elif torch.cuda.is_available():
@@ -205,7 +205,7 @@ def format_banner(hw: dict, profile: str, config: dict) -> str:
     )
 
     if config.get("device") != "cuda":
-        pool = config.get("SLOPTOTAL_POOL_FAKESPOT", "1")
+        pool = config.get("SLOPCHECK_POOL_FAKESPOT", "1")
         lines.append(f"  Pools:   {pool}x replicas per hot-path engine")
 
     lines.extend(

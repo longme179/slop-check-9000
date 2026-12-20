@@ -197,29 +197,29 @@ def engine_order(text: str) -> list[tuple[str, object]]:
 
 # --- CPU-aware executor splitting (Phase 2) ---
 _cpu_count = os.cpu_count() or 6
-_reserved = int(os.getenv("SLOPTOTAL_RESERVED_CORES", "2"))
+_reserved = int(os.getenv("SLOPCHECK_RESERVED_CORES", "2"))
 _usable = max(_cpu_count - _reserved, 2)
 
 # Heavy executors keep their threads (and the torch threads those start) on the
-# heavy CPUs at a lower priority when SLOPTOTAL_FAST_RESERVED_CPUS is set; no-op
+# heavy CPUs at a lower priority when SLOPCHECK_FAST_RESERVED_CPUS is set; no-op
 # otherwise (app/cpu_reservation.py).
 _heavy_init = cpu_reservation.heavy_thread_init
 
 _snippet_executor = ThreadPoolExecutor(
-    max_workers=int(os.getenv("SLOPTOTAL_SNIPPET_WORKERS", str(min(6, _usable)))),
+    max_workers=int(os.getenv("SLOPCHECK_SNIPPET_WORKERS", str(min(6, _usable)))),
     thread_name_prefix="snippet",
     initializer=_heavy_init,
 )
 _full_executor = ThreadPoolExecutor(
-    max_workers=int(os.getenv("SLOPTOTAL_FULL_WORKERS", str(_usable))),
+    max_workers=int(os.getenv("SLOPCHECK_FULL_WORKERS", str(_usable))),
     thread_name_prefix="full",
     initializer=_heavy_init,
 )
 # Texts that fit in one window of the large models run in their own lane, so
 # they never wait behind the windows of a long text (benchmarks/perf/replay.py).
-SHORT_LANE_WORDS = int(os.getenv("SLOPTOTAL_SHORT_LANE_WORDS", "350"))
+SHORT_LANE_WORDS = int(os.getenv("SLOPCHECK_SHORT_LANE_WORDS", "350"))
 _short_executor = ThreadPoolExecutor(
-    max_workers=int(os.getenv("SLOPTOTAL_SHORT_WORKERS", "4")),
+    max_workers=int(os.getenv("SLOPCHECK_SHORT_WORKERS", "4")),
     thread_name_prefix="short",
     initializer=_heavy_init,
 )
@@ -246,14 +246,14 @@ _fast_executor: ThreadPoolExecutor | None = (
 _fast_model_executor = _fast_executor or _snippet_executor
 _fast_instant_executor = _fast_executor or _cheap_executor
 # Fast-mode web scans run in their own queue lane: as many at once as the fast
-# executor has threads. SLOPTOTAL_FAST_QUEUE caps how many may wait (then 429);
+# executor has threads. SLOPCHECK_FAST_QUEUE caps how many may wait (then 429);
 # unset or 0 = no cap: every fast scan waits its turn.
-FAST_QUEUE = int(os.getenv("SLOPTOTAL_FAST_QUEUE", "0")) or None
+FAST_QUEUE = int(os.getenv("SLOPCHECK_FAST_QUEUE", "0")) or None
 
 # --- HTTP-level concurrency guards (Phase 4) ---
-_max_full = int(os.getenv("SLOPTOTAL_MAX_CONCURRENT_FULL", "2"))
-_max_short = int(os.getenv("SLOPTOTAL_MAX_CONCURRENT_SHORT", "2"))
-_max_snippet = int(os.getenv("SLOPTOTAL_MAX_CONCURRENT_SNIPPET", "4"))
+_max_full = int(os.getenv("SLOPCHECK_MAX_CONCURRENT_FULL", "2"))
+_max_short = int(os.getenv("SLOPCHECK_MAX_CONCURRENT_SHORT", "2"))
+_max_snippet = int(os.getenv("SLOPCHECK_MAX_CONCURRENT_SNIPPET", "4"))
 _max_fast = len(_fast_cpus) if _fast_cpus else _max_snippet
 _full_semaphore = asyncio.Semaphore(_max_full)
 _snippet_semaphore = asyncio.Semaphore(_max_snippet)

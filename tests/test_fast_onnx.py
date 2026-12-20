@@ -40,10 +40,10 @@ def test_calibrate_logit_monotonic_bounds():
 
 def test_load_model_never_downloads_and_cooldown_skips_disk(monkeypatch, tmp_path):
     reset_fast_onnx_state()
-    monkeypatch.delenv("SLOPTOTAL_FAST_ONNX_DIR", raising=False)
+    monkeypatch.delenv("SLOPCHECK_FAST_ONNX_DIR", raising=False)
     assert is_fast_onnx_available() is False
 
-    with pytest.raises(FileNotFoundError, match="SLOPTOTAL_FAST_ONNX_DIR"):
+    with pytest.raises(FileNotFoundError, match="SLOPCHECK_FAST_ONNX_DIR"):
         fast_mod._load_model()
 
     # Once the caller has counted enough failures, a call during the cooldown
@@ -56,7 +56,7 @@ def test_load_model_never_downloads_and_cooldown_skips_disk(monkeypatch, tmp_pat
 
     # Missing files inside configured dir also fail cleanly
     reset_fast_onnx_state()
-    monkeypatch.setenv("SLOPTOTAL_FAST_ONNX_DIR", str(tmp_path))
+    monkeypatch.setenv("SLOPCHECK_FAST_ONNX_DIR", str(tmp_path))
     assert is_fast_onnx_available() is False
     with pytest.raises(FileNotFoundError, match="Missing fast ONNX files"):
         fast_mod._load_model()

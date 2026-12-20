@@ -35,12 +35,12 @@ def test_split_needs_at_least_one_heavy_cpu():
 
 @pytest.mark.parametrize("raw, expected", [("", 0), ("0", 0), ("2", 2), ("x", 0)])
 def test_reserved_from_env(monkeypatch, raw, expected):
-    monkeypatch.setenv("SLOPTOTAL_FAST_RESERVED_CPUS", raw)
+    monkeypatch.setenv("SLOPCHECK_FAST_RESERVED_CPUS", raw)
     assert cr.reserved_from_env() == expected
 
 
 def test_default_leaves_affinity_alone(monkeypatch):
-    monkeypatch.delenv("SLOPTOTAL_FAST_RESERVED_CPUS", raising=False)
+    monkeypatch.delenv("SLOPCHECK_FAST_RESERVED_CPUS", raising=False)
     with patch.object(os, "sched_setaffinity", create=True) as setaff:
         assert cr.apply() is None
     setaff.assert_not_called()

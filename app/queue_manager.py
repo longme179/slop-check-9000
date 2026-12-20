@@ -93,7 +93,7 @@ class QueueManager:
             "quick": EndpointCapacity(max_concurrent=max_quick),
             # Fast-mode web scans (the ONNX model): their own queue, so a burst
             # waits here (202 + ticket) instead of timing out inside the model
-            # call. Unbounded unless SLOPTOTAL_FAST_QUEUE sets a cap.
+            # call. Unbounded unless SLOPCHECK_FAST_QUEUE sets a cap.
             "fast": EndpointCapacity(
                 max_concurrent=max_fast, max_queue=fast_queue, default_latency_ms=1_000
             ),

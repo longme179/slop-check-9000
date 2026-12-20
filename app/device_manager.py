@@ -50,7 +50,7 @@ _LANG_GPU_GROUPS: dict[str, tuple[str, ...]] = {
 
 def get_cuda_dtype() -> torch.dtype:
     """Select CUDA model dtype. 'auto' picks bfloat16 on <10 GB GPUs when supported."""
-    raw = os.getenv("SLOPTOTAL_CUDA_DTYPE", "auto").strip().lower()
+    raw = os.getenv("SLOPCHECK_CUDA_DTYPE", "auto").strip().lower()
     if raw in _DTYPE_MAP:
         return _DTYPE_MAP[raw]
     if torch.cuda.is_available():
@@ -65,7 +65,7 @@ def get_cuda_dtype() -> torch.dtype:
 
 def _vram_reserve_bytes() -> int:
     try:
-        mb = int(os.getenv("SLOPTOTAL_VRAM_RESERVE_MB", str(_DEFAULT_RESERVE_MB)))
+        mb = int(os.getenv("SLOPCHECK_VRAM_RESERVE_MB", str(_DEFAULT_RESERVE_MB)))
     except ValueError:
         mb = _DEFAULT_RESERVE_MB
     return max(mb, 0) * 1024 * 1024

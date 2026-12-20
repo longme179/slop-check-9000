@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 
 # Pin the main thread to the heavy CPUs first, so every thread started from
 # here on (torch, executors) inherits that mask and the fast model keeps its own
-# CPUs (SLOPTOTAL_FAST_RESERVED_CPUS, app/cpu_reservation.py).
+# CPUs (SLOPCHECK_FAST_RESERVED_CPUS, app/cpu_reservation.py).
 from app import cpu_reservation
 
 cpu_reservation.apply()
@@ -18,7 +18,7 @@ _hw, _profile, _config = run_autoconfig()
 
 import torch
 
-torch.set_num_threads(int(os.getenv("SLOPTOTAL_TORCH_THREADS", "1")))
+torch.set_num_threads(int(os.getenv("SLOPCHECK_TORCH_THREADS", "1")))
 torch.set_num_interop_threads(1)
 
 from fastapi import FastAPI
@@ -75,7 +75,7 @@ async def lifespan(app: FastAPI):
     if purged:
         log.info(f"Purged {purged} stale cached report(s) with engine load failures")
 
-    # Enforce the configured retention window (no-op when SLOPTOTAL_RETENTION_DAYS=0), at boot and daily.
+    # Enforce the configured retention window (no-op when SLOPCHECK_RETENTION_DAYS=0), at boot and daily.
     expired = await purge_expired_reports()
     if expired:
         log.info(f"Purged {expired} report(s) older than {REPORT_RETENTION_DAYS} days")
@@ -242,8 +242,8 @@ def cancel_preload() -> None:
 
 
 def write_pid_file() -> None:
-    """Record this process PID into SLOPTOTAL_PID_FILE when launched as a daemon."""
-    pid_path = os.getenv("SLOPTOTAL_PID_FILE", "").strip()
+    """Record this process PID into SLOPCHECK_PID_FILE when launched as a daemon."""
+    pid_path = os.getenv("SLOPCHECK_PID_FILE", "").strip()
     if not pid_path:
         return
     try:
@@ -255,8 +255,8 @@ def write_pid_file() -> None:
 
 
 def cleanup_pid_file() -> None:
-    """Remove SLOPTOTAL_PID_FILE if it belongs to this process."""
-    pid_path = os.getenv("SLOPTOTAL_PID_FILE", "").strip()
+    """Remove SLOPCHECK_PID_FILE if it belongs to this process."""
+    pid_path = os.getenv("SLOPCHECK_PID_FILE", "").strip()
     if not pid_path:
         return
     try:
@@ -360,7 +360,7 @@ async def health_check():
     }
     if app.state.queue_manager:
         resp["queue"] = app.state.queue_manager.queue_status()
-    # Whether web scans start fast-first here (SLOPTOTAL_WEB_FAST_FIRST), so
+    # Whether web scans start fast-first here (SLOPCHECK_WEB_FAST_FIRST), so
     # the switch can be checked without sending an analysis.
     resp["fast_first"] = fast_first.status()
     return resp

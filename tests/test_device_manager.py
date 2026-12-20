@@ -30,7 +30,7 @@ def test_place_model_supports_mock_objects(monkeypatch):
 def test_place_model_spills_to_cpu_when_vram_below_reserve(monkeypatch):
     monkeypatch.setattr(device_manager, "get_device", lambda: "cuda")
     monkeypatch.setattr(device_manager, "get_cuda_dtype", lambda: torch.bfloat16)
-    monkeypatch.setenv("SLOPTOTAL_VRAM_RESERVE_MB", "1024")
+    monkeypatch.setenv("SLOPCHECK_VRAM_RESERVE_MB", "1024")
     # Simulate only 512 MiB free VRAM -> below 1024 MiB reserve
     monkeypatch.setattr(
         torch.cuda, "mem_get_info", lambda: (512 * 1024 * 1024, 6144 * 1024 * 1024)
@@ -44,7 +44,7 @@ def test_place_model_spills_to_cpu_when_vram_below_reserve(monkeypatch):
 def test_place_model_falls_back_to_cpu_on_cuda_oom(monkeypatch):
     monkeypatch.setattr(device_manager, "get_device", lambda: "cuda")
     monkeypatch.setattr(device_manager, "get_cuda_dtype", lambda: torch.bfloat16)
-    monkeypatch.setenv("SLOPTOTAL_VRAM_RESERVE_MB", "0")
+    monkeypatch.setenv("SLOPCHECK_VRAM_RESERVE_MB", "0")
     monkeypatch.setattr(
         torch.cuda, "mem_get_info", lambda: (4096 * 1024 * 1024, 6144 * 1024 * 1024)
     )

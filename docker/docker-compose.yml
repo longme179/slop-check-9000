@@ -11,7 +11,7 @@ services:
       - slopcheck-data:/app/data
     environment:
       - HF_HOME=/app/models
-      - SLOPTOTAL_LOCAL_MODE=1
+      - SLOPCHECK_LOCAL_MODE=1
 
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
