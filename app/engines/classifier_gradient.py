@@ -46,6 +46,33 @@ def _score_chunk(text: str, model, tokenizer) -> float:
     return torch.softmax(logits, dim=-1)[0, 1].item()
 
 
+def _score_batch(
+    texts: list[str], model, tokenizer, batch_size: int = 16
+) -> list[float]:
+    if not texts:
+        return []
+    device = next(model.parameters()).device
+    scores: list[float] = []
+    for i in range(0, len(texts), batch_size):
+        batch = texts[i : i + batch_size]
+        inputs = tokenizer(
+            batch,
+            return_tensors="pt",
+            padding=True,
+            truncation=True,
+            max_length=512,
+        )
+        inputs = {k: v.to(device) for k, v in inputs.items()}
+        with gpu_inference_guard(device), torch.inference_mode():
+            logits = model(**inputs).logits.float()
+        if logits.shape[-1] == 1:
+            probs = torch.sigmoid(logits[:, 0]).tolist()
+        else:
+            probs = torch.softmax(logits, dim=-1)[:, 1].tolist()
+        scores.extend(float(p) for p in probs)
+    return scores
+
+
 class ClassifierGradientEngine(BaseEngine):
     @property
     def name(self) -> str:
@@ -62,6 +89,14 @@ class ClassifierGradientEngine(BaseEngine):
     @property
     def url(self) -> str:
         return "https://huggingface.co/ShantanuT01/gradient-ai-text-detector"
+
+    def analyze_batch(self, texts: list[str], batch_size: int = 16) -> list[float]:
+        """Batch-score multiple short texts/sentences on GPU or CPU."""
+        if not texts:
+            return []
+        model, tokenizer = _load_model()
+        with _lock:
+            return _score_batch(texts, model, tokenizer, batch_size=batch_size)
 
     def analyze(self, text: str) -> EngineResult:
         try:

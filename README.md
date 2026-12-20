@@ -17,10 +17,26 @@
 
 ---
 
-**Slop-Check 9000** runs completely on your own machine (NVIDIA CUDA GPU or CPU) — no API keys, no cloud uploads, and zero telemetry. Paste text, drop in a `.pdf`/`.docx`/`.txt`/`.md` file, scan a URL, or inspect website builder fingerprints. Twelve independent detectors score the text in real time over SSE, combined by a calibrated logistic ensemble into a single `0–100` score plus per-paragraph heatmap.
+**Slop-Check 9000** runs completely on your own machine (NVIDIA CUDA GPU or CPU) — no API keys, no cloud uploads, and zero telemetry. Paste text, drop in a `.pdf`/`.docx`/`.txt`/`.md` file, scan a URL, or inspect website builder fingerprints. Twelve independent detectors score the text in real time over SSE, combined by a calibrated logistic ensemble into a single `0–100` score plus **automatic sentence-level AI highlighting** and per-paragraph heatmap.
+
+## Preview
+
+<p align="center">
+  <img src="docs/assets/demo-report.png" alt="Slop-Check 9000 Report — Bento score readout, automatic sentence-level AI highlighting, underlined AI phrases, and live sentence inspector" width="900">
+</p>
+
+<details>
+<summary><b>Home workspace screenshot</b></summary>
+<p align="center">
+  <img src="docs/assets/demo-home.png" alt="Slop-Check 9000 Home — Neo-Brutalism Yellow UI with VRAM HUD and multi-source tabs" width="900">
+</p>
+</details>
 
 ## Highlights
 
+- **Automatic Sentence & Phrase Highlighting (~100 ms on RTX 4050):**
+  - Batched `Gradient DeBERTa` + `Fakespot` inference over adaptive 3-sentence context windows highlights suspected AI sentences directly inline (`45–55` suspicious, `55–80` likely AI, `80–100` slop) while keeping human sentences clean white.
+  - Underlines exact AI cliché & formulaic phrase spans (`Linguistic Markers` + `Formulaic Patterns`) and shows a live per-sentence breakdown on hover/click — **zero extra models or VRAM**.
 - **High-signal 12-engine English stack (6 ML models + 6 heuristics):**
   - **4 neural classifiers:** `Gradient DeBERTa` (`DeBERTa-v3-large`), `Desklib DeBERTa`, `SuperAnnotate RoBERTa`, `Fakespot RoBERTa`.
   - **2 GPT-2 statistical detectors:** `Binoculars` & `Burstiness` sharing a single cached `GPT-2 Medium` + `DistilGPT-2` pair.
@@ -88,6 +104,7 @@ Interactive Swagger documentation is available at **`http://127.0.0.1:8000/docs`
 | Method & Path | Description |
 | :--- | :--- |
 | `POST /api/analyze` | Full 12-engine analysis (`{"text": "..."}` or `{"url": "..."}`) |
+| `POST /api/highlight` | Sentence-level AI highlighting + exact AI phrase spans (`{"text": "..."}` or `{"url": "..."}`) |
 | `POST /api/paragraph-score` | Fast per-paragraph heatmap scoring (`{"text": "..."}`) |
 | `POST /api/scan/site` | Detect AI website builder fingerprints (Lovable, v0, Bolt, etc.) |
 | `POST /api/extract` | Extract text from uploaded `.pdf`, `.docx`, `.txt`, or `.md` |

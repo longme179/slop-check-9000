@@ -139,6 +139,38 @@ async def api_paragraph_score(req: AnalyzeRequest):
 
 
 @router.post(
+    "/highlight",
+    tags=["Analysis"],
+    summary="Sentence-level & phrase-level AI highlighting",
+)
+async def api_highlight(req: AnalyzeRequest):
+    """Score sentences with adaptive context windows and return exact highlight spans."""
+    from app.highlighter import highlight_analyze
+
+    try:
+        if req.url:
+            content = await extract_text_from_url(req.url.strip())
+        elif req.text:
+            content = req.text.strip()
+            if len(content) < MIN_TEXT_LENGTH:
+                return JSONResponse(
+                    {"error": f"Text must be at least {MIN_TEXT_LENGTH} characters."},
+                    status_code=400,
+                )
+        else:
+            return JSONResponse(
+                {"error": "Provide 'url' or 'text' field."}, status_code=400
+            )
+
+        return await highlight_analyze(content)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    except Exception as e:
+        log.error(f"Highlight analysis failed: {e}", exc_info=True)
+        return JSONResponse({"error": "Analysis failed"}, status_code=500)
+
+
+@router.post(
     "/scan/snippets",
     tags=["Extension"],
     summary="Batch scan of short snippets (search results)",

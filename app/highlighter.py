@@ -1,0 +1,387 @@
+"""Sentence-level & AI-phrase highlighting using already-loaded GPU classifiers.
+
+Combines batched Gradient DeBERTa + Fakespot inference over adaptive 3-sentence
+context windows with exact character-offset phrase spans from Linguistic Markers
+and Formulaic Patterns — zero extra models and zero extra VRAM.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import re
+import time
+
+from app.calibration import quick_score
+from app.config import SCORE_CLEAN, SCORE_LIKELY_AI, SCORE_LOW_RISK, SCORE_SUSPICIOUS
+from app.engines.classifier_fakespot import ClassifierFakespotEngine
+from app.engines.classifier_gradient import ClassifierGradientEngine
+from app.engines.formulaic import (
+    AI_CLOSERS,
+    AI_OPENERS,
+    FILLER_PATTERNS,
+    FormulaicEngine,
+)
+from app.engines.linguistic import AI_MARKERS
+
+MAX_SENTENCES = 80
+MIN_SENTENCE_WORDS = 5
+
+_ABBREV_RE = re.compile(
+    r"(?:\b(?:mr|mrs|ms|dr|prof|sr|jr|st|vs|etc|fig|vol|no|inc|ltd|corp|dept|gov|gen|col|lt|sgt|capt|rev|est|approx|al)"
+    r"|(?:^|[\s(\"])(?:e\.g|i\.e|u\.s|u\.k|u\.n|a\.m|p\.m|ph\.d|b\.a|m\.a)"
+    r"|\b[a-z])\.$",
+    re.IGNORECASE,
+)
+
+# Precompiled phrase detectors (exact character spans on the original string).
+_LINGUISTIC_PATTERNS: list[tuple[re.Pattern[str], str, int]] = [
+    (
+        re.compile(r"\b" + re.escape(phrase) + r"\b", re.IGNORECASE),
+        "marker",
+        weight,
+    )
+    for phrase, weight in AI_MARKERS
+]
+_OPENER_PATTERNS = [re.compile(p, re.IGNORECASE) for p in AI_OPENERS]
+_CLOSER_PATTERNS = [re.compile(p, re.IGNORECASE) for p in AI_CLOSERS]
+_FILLER_PATTERNS = [re.compile(p, re.IGNORECASE) for p in FILLER_PATTERNS]
+
+_gradient_engine = ClassifierGradientEngine()
+_fakespot_engine = ClassifierFakespotEngine()
+_formulaic_engine = FormulaicEngine()
+
+
+def score_to_band(score: float) -> str:
+    if score <= SCORE_CLEAN:
+        return "clean"
+    if score <= SCORE_LOW_RISK:
+        return "low"
+    if score <= SCORE_SUSPICIOUS:
+        return "suspicious"
+    if score <= SCORE_LIKELY_AI:
+        return "likely"
+    return "slop"
+
+
+def _word_count(text: str) -> int:
+    return len(re.findall(r"\S+", text))
+
+
+def _split_paragraph_sentences(
+    text: str, para_start: int, para_end: int, para_idx: int
+) -> list[dict]:
+    """Split one paragraph slice into sentence dicts with exact offsets in `text`."""
+    segment = text[para_start:para_end]
+    spans: list[tuple[int, int]] = []
+    cur = 0
+    n = len(segment)
+    i = 0
+
+    while i < n:
+        ch = segment[i]
+        if ch in ".!?":
+            # Consume consecutive punctuation (e.g., "...", "?!") and closing quotes/parens.
+            end_punct = i + 1
+            while end_punct < n and segment[end_punct] in ".!?":
+                end_punct += 1
+            while end_punct < n and segment[end_punct] in "\"'”’)]":
+                end_punct += 1
+
+            # Check if this punctuation is followed by whitespace or end-of-paragraph.
+            if end_punct == n or segment[end_punct].isspace():
+                candidate = segment[cur:end_punct].strip()
+                # Skip decimal numbers (e.g., "3.14") or known abbreviations ("Dr.", "e.g.").
+                is_decimal = (
+                    ch == "."
+                    and i > 0
+                    and segment[i - 1].isdigit()
+                    and i + 1 < n
+                    and segment[i + 1].isdigit()
+                )
+                is_abbrev = ch == "." and bool(_ABBREV_RE.search(candidate))
+                if not is_decimal and not is_abbrev and candidate:
+                    # Trim leading/trailing whitespace within [cur, end_punct]
+                    s_off = cur
+                    while s_off < end_punct and segment[s_off].isspace():
+                        s_off += 1
+                    e_off = end_punct
+                    while e_off > s_off and segment[e_off - 1].isspace():
+                        e_off -= 1
+                    if e_off > s_off:
+                        spans.append((para_start + s_off, para_start + e_off))
+                    cur = end_punct
+                    i = end_punct
+                    continue
+        i += 1
+
+    # Remainder after last sentence-ending punctuation
+    rem_s = cur
+    while rem_s < n and segment[rem_s].isspace():
+        rem_s += 1
+    rem_e = n
+    while rem_e > rem_s and segment[rem_e - 1].isspace():
+        rem_e -= 1
+    if rem_e > rem_s:
+        spans.append((para_start + rem_s, para_start + rem_e))
+
+    out: list[dict] = []
+    for s, e in spans:
+        sub = text[s:e]
+        wc = _word_count(sub)
+        out.append(
+            {
+                "start": s,
+                "end": e,
+                "paragraph": para_idx,
+                "word_count": wc,
+                "too_short": wc < MIN_SENTENCE_WORDS,
+            }
+        )
+    return out
+
+
+def split_sentences_with_offsets(text: str) -> list[dict]:
+    """Split text into sentences preserving exact character offsets and paragraph indices.
+
+    Caps the returned unit count at MAX_SENTENCES by grouping tail sentences within
+    the same paragraph so long articles stay fast (<1.5s) while covering 100% of text.
+    """
+    if not text or not text.strip():
+        return []
+
+    # Split on blank lines first; if a single block has multiple explicit newlines
+    # (e.g. bullet lists or short paragraphs), split on single newlines too.
+    para_matches = [m for m in re.finditer(r"[^\n]+(?:\n(?!\s*\n)[^\n]+)*", text)]
+    if len(para_matches) == 1 and "\n" in text.strip():
+        para_matches = [m for m in re.finditer(r"[^\n]+", text)]
+
+    sentences: list[dict] = []
+    for para_idx, m in enumerate(para_matches):
+        sentences.extend(
+            _split_paragraph_sentences(text, m.start(), m.end(), para_idx)
+        )
+
+    # Cap total units for very long essays by merging consecutive sentences in the same paragraph.
+    while len(sentences) > MAX_SENTENCES:
+        merged: list[dict] = []
+        idx = 0
+        while idx < len(sentences):
+            cur = sentences[idx]
+            if (
+                idx + 1 < len(sentences)
+                and sentences[idx + 1]["paragraph"] == cur["paragraph"]
+            ):
+                nxt = sentences[idx + 1]
+                sub = text[cur["start"] : nxt["end"]]
+                wc = _word_count(sub)
+                merged.append(
+                    {
+                        "start": cur["start"],
+                        "end": nxt["end"],
+                        "paragraph": cur["paragraph"],
+                        "word_count": wc,
+                        "too_short": wc < MIN_SENTENCE_WORDS,
+                    }
+                )
+                idx += 2
+            else:
+                merged.append(cur)
+                idx += 1
+        if len(merged) == len(sentences):
+            # All remaining units sit in separate paragraphs; stop merging to preserve breaks.
+            break
+        sentences = merged
+
+    for idx, sent in enumerate(sentences):
+        sent["index"] = idx
+    return sentences
+
+
+def find_ai_phrase_spans(text: str) -> list[dict]:
+    """Find non-overlapping AI cliché/formulaic phrase spans with exact offsets."""
+    if not text:
+        return []
+
+    candidates: list[tuple[int, int, str, int]] = []
+
+    for pat, cat, weight in _LINGUISTIC_PATTERNS:
+        for m in pat.finditer(text):
+            candidates.append((m.start(), m.end(), cat, weight))
+
+    # Openers only at the start of the opening sentence (avoid mid-sentence matches like "trying to").
+    opener_limit = min(len(text), 220)
+    for pat in _OPENER_PATTERNS:
+        m = pat.match(text.lstrip(), 0, opener_limit)
+        if m:
+            lead = len(text) - len(text.lstrip())
+            candidates.append((lead + m.start(), lead + m.end(), "opener", 4))
+            break
+
+    closer_start = max(0, len(text) - 400)
+    for pat in _CLOSER_PATTERNS:
+        m = pat.search(text, closer_start, len(text))
+        if m:
+            candidates.append((m.start(), m.end(), "closer", 4))
+            break
+
+    for pat in _FILLER_PATTERNS:
+        for m in pat.finditer(text):
+            candidates.append((m.start(), m.end(), "filler", 3))
+
+    if not candidates:
+        return []
+
+    # Sort by higher priority, then longer span, then earlier offset; greedily keep non-overlapping.
+    candidates.sort(key=lambda c: (-c[3], -(c[1] - c[0]), c[0]))
+    accepted: list[tuple[int, int, str]] = []
+    for start, end, cat, _ in candidates:
+        if any(not (end <= a_s or start >= a_e) for a_s, a_e, _ in accepted):
+            continue
+        accepted.append((start, end, cat))
+
+    accepted.sort(key=lambda c: c[0])
+    return [
+        {"start": s, "end": e, "text": text[s:e], "category": cat}
+        for s, e, cat in accepted
+    ]
+
+
+def _context_window_text(text: str, sentences: list[dict], idx: int) -> str:
+    """Build a 3-sentence context window (prev + curr + next) inside the same paragraph."""
+    cur = sentences[idx]
+    para = cur["paragraph"]
+    parts = []
+    if idx > 0 and sentences[idx - 1]["paragraph"] == para:
+        parts.append(text[sentences[idx - 1]["start"] : sentences[idx - 1]["end"]])
+    parts.append(text[cur["start"] : cur["end"]])
+    if idx + 1 < len(sentences) and sentences[idx + 1]["paragraph"] == para:
+        parts.append(text[sentences[idx + 1]["start"] : sentences[idx + 1]["end"]])
+    return " ".join(parts)
+
+
+def _highlight_analyze_sync(text: str) -> dict:
+    start_time = time.perf_counter()
+    sentences = split_sentences_with_offsets(text)
+    if not sentences:
+        return {
+            "sentences": [],
+            "summary": {
+                "total": 0,
+                "scored": 0,
+                "ai_sentences": 0,
+                "suspicious_sentences": 0,
+            },
+            "elapsed_ms": 0.0,
+        }
+
+    all_markers = find_ai_phrase_spans(text)
+
+    # Collect deduplicated texts for single batched GPU passes (sentence + 3-sentence context).
+    unique_texts: dict[str, int] = {}
+    sent_keys: list[str | None] = []
+    ctx_keys: list[str | None] = []
+
+    for i, s in enumerate(sentences):
+        if s["too_short"]:
+            sent_keys.append(None)
+            ctx_keys.append(None)
+            continue
+        s_txt = text[s["start"] : s["end"]]
+        c_txt = _context_window_text(text, sentences, i)
+        if s_txt not in unique_texts:
+            unique_texts[s_txt] = len(unique_texts)
+        if c_txt not in unique_texts:
+            unique_texts[c_txt] = len(unique_texts)
+        sent_keys.append(s_txt)
+        ctx_keys.append(c_txt)
+
+    batch_list = list(unique_texts.keys())
+    grad_scores = _gradient_engine.analyze_batch(batch_list) if batch_list else []
+    fake_scores = _fakespot_engine.analyze_batch(batch_list) if batch_list else []
+
+    results: list[dict] = []
+    scored_count = 0
+    ai_count = 0
+    suspicious_count = 0
+
+    for i, s in enumerate(sentences):
+        s_start, s_end = s["start"], s["end"]
+        sent_markers = [
+            {
+                "start": max(m["start"], s_start) - s_start,
+                "end": min(m["end"], s_end) - s_start,
+                "text": text[max(m["start"], s_start) : min(m["end"], s_end)],
+                "category": m["category"],
+            }
+            for m in all_markers
+            if m["end"] > s_start and m["start"] < s_end
+        ]
+
+        if s["too_short"] or sent_keys[i] is None or ctx_keys[i] is None:
+            results.append(
+                {
+                    **s,
+                    "score": None,
+                    "band": "clean",
+                    "signals": {},
+                    "markers": sent_markers,
+                }
+            )
+            continue
+
+        s_idx = unique_texts[sent_keys[i]]
+        c_idx = unique_texts[ctx_keys[i]]
+        ctx_text = ctx_keys[i]
+
+        # Adaptive length blending: short sentences lean on 3-sentence context;
+        # longer sentences lean on the sentence itself.
+        alpha = min(max((s["word_count"] - 6) / 24.0, 0.25), 0.70)
+        g_prob = alpha * grad_scores[s_idx] + (1.0 - alpha) * grad_scores[c_idx]
+        f_prob = alpha * fake_scores[s_idx] + (1.0 - alpha) * fake_scores[c_idx]
+        form_score = _formulaic_engine.analyze(ctx_text).score
+
+        cal_score, _ = quick_score(
+            {
+                "classifier_gradient": g_prob,
+                "classifier_fakespot": f_prob,
+                "formulaic": form_score,
+                "linguistic": 0.0,
+            },
+            ctx_text,
+        )
+        band = score_to_band(cal_score)
+        scored_count += 1
+        if cal_score > SCORE_SUSPICIOUS:
+            ai_count += 1
+        elif cal_score > SCORE_LOW_RISK:
+            suspicious_count += 1
+
+        results.append(
+            {
+                **s,
+                "score": cal_score,
+                "band": band,
+                "signals": {
+                    "gradient": round(g_prob * 100, 1),
+                    "fakespot": round(f_prob * 100, 1),
+                },
+                "markers": sent_markers,
+            }
+        )
+
+    elapsed_ms = round((time.perf_counter() - start_time) * 1000, 1)
+    return {
+        "sentences": results,
+        "summary": {
+            "total": len(results),
+            "scored": scored_count,
+            "ai_sentences": ai_count,
+            "suspicious_sentences": suspicious_count,
+        },
+        "elapsed_ms": elapsed_ms,
+    }
+
+
+async def highlight_analyze(text: str) -> dict:
+    """Async wrapper for sentence-level & phrase-level AI highlighting."""
+    return await asyncio.to_thread(_highlight_analyze_sync, text)
