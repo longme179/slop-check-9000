@@ -4,8 +4,8 @@ import threading
 import torch
 from transformers import GPT2LMHeadModel, GPT2TokenizerFast
 
-from app.autoconfig import get_device
 from app.config import GPT2_MODEL, MODEL_REVISIONS
+from app.device_manager import place_model
 from app.engines.base import BaseEngine
 from app.model_pool import LOAD_LOCK as _load_lock
 from app.schemas import EngineResult, score_to_engine_verdict
@@ -26,7 +26,7 @@ def _load_model():
                 model = GPT2LMHeadModel.from_pretrained(
                     GPT2_MODEL, revision=MODEL_REVISIONS[GPT2_MODEL]
                 )
-                model.eval().to(get_device())
+                place_model(model, "GPT-2 Medium")
                 # Publish the model last: readers test it, so the tokenizer must
                 # already be set and the model already in eval mode when they see it.
                 _model = model

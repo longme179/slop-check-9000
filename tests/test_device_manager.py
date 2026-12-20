@@ -1,0 +1,74 @@
+"""Unit tests for VRAM-aware model placement and GPU inference guard."""
+
+import torch
+import torch.nn as nn
+
+from app import device_manager
+
+
+class _MockModel:
+    """Matches _FakeModel in test_model_loading.py (no parameters())."""
+
+    def __init__(self):
+        self.device = None
+
+    def eval(self):
+        return self
+
+    def to(self, device):
+        self.device = device
+        return self
+
+
+def test_place_model_supports_mock_objects(monkeypatch):
+    monkeypatch.setattr(device_manager, "get_device", lambda: "cuda")
+    m = _MockModel()
+    assert device_manager.place_model(m, "mock") is m
+    assert m.device == "cuda"
+
+
+def test_place_model_spills_to_cpu_when_vram_below_reserve(monkeypatch):
+    monkeypatch.setattr(device_manager, "get_device", lambda: "cuda")
+    monkeypatch.setattr(device_manager, "get_cuda_dtype", lambda: torch.bfloat16)
+    monkeypatch.setenv("SLOPTOTAL_VRAM_RESERVE_MB", "1024")
+    # Simulate only 512 MiB free VRAM -> below 1024 MiB reserve
+    monkeypatch.setattr(
+        torch.cuda, "mem_get_info", lambda: (512 * 1024 * 1024, 6144 * 1024 * 1024)
+    )
+    m = nn.Linear(16, 16)
+    placed = device_manager.place_model(m, "tiny")
+    assert next(placed.parameters()).device.type == "cpu"
+    assert next(placed.parameters()).dtype == torch.float32
+
+
+def test_place_model_falls_back_to_cpu_on_cuda_oom(monkeypatch):
+    monkeypatch.setattr(device_manager, "get_device", lambda: "cuda")
+    monkeypatch.setattr(device_manager, "get_cuda_dtype", lambda: torch.bfloat16)
+    monkeypatch.setenv("SLOPTOTAL_VRAM_RESERVE_MB", "0")
+    monkeypatch.setattr(
+        torch.cuda, "mem_get_info", lambda: (4096 * 1024 * 1024, 6144 * 1024 * 1024)
+    )
+    emptied = []
+    monkeypatch.setattr(torch.cuda, "empty_cache", lambda: emptied.append(True))
+
+    m = nn.Linear(16, 16)
+    orig_to = m.to
+
+    def flaky_to(*args, **kwargs):
+        if kwargs.get("device") == "cuda":
+            raise torch.OutOfMemoryError("simulated OOM")
+        return orig_to(*args, **kwargs)
+
+    monkeypatch.setattr(m, "to", flaky_to)
+    placed = device_manager.place_model(m, "oom-test")
+    assert next(placed.parameters()).device.type == "cpu"
+    assert next(placed.parameters()).dtype == torch.float32
+    assert emptied == [True]
+
+
+def test_gpu_inference_guard_returns_lock_only_for_cuda():
+    assert device_manager.gpu_inference_guard(torch.device("cuda", 0)) is (
+        device_manager._GPU_INFERENCE_LOCK
+    )
+    with device_manager.gpu_inference_guard(torch.device("cpu")):
+        pass

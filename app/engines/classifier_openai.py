@@ -1,8 +1,8 @@
 import torch
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
-from app.autoconfig import get_device
 from app.config import MODEL_REVISIONS
+from app.device_manager import gpu_inference_guard, place_model
 from app.engines.base import BaseEngine, FairLock, score_in_windows
 from app.model_pool import LOAD_LOCK as _load_lock
 from app.schemas import EngineResult, score_to_engine_verdict
@@ -25,7 +25,7 @@ def _load_model():
                 model = AutoModelForSequenceClassification.from_pretrained(
                     _MODEL_NAME, revision=_REVISION
                 )
-                model.eval().to(get_device())
+                place_model(model, "OpenAI Detector")
                 # Publish the model last: readers test it, so the tokenizer must
                 # already be set and the model already in eval mode when they see it.
                 _model = model
@@ -37,8 +37,8 @@ def _score_chunk(text: str, model, tokenizer) -> float:
     device = next(model.parameters()).device
     inputs = tokenizer(text, return_tensors="pt", truncation=True, max_length=512)
     inputs = {k: v.to(device) for k, v in inputs.items()}
-    with torch.no_grad():
-        logits = model(**inputs).logits
+    with gpu_inference_guard(device), torch.no_grad():
+        logits = model(**inputs).logits.float()
     probs = torch.softmax(logits, dim=-1)[0]
     # Label mapping: 0 = Real, 1 = Fake (AI-generated)
     id2label = model.config.id2label

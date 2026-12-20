@@ -13,6 +13,8 @@ from collections import OrderedDict
 
 import torch
 
+from app.device_manager import gpu_inference_guard
+
 _cache_lock = threading.Lock()
 _cache: OrderedDict[int, dict] = OrderedDict()
 _MAX_CACHE = 5
@@ -58,11 +60,12 @@ def get_gpt2_outputs(text: str) -> dict:
             # Forward pass on the model's device; results come back to the CPU so
             # the engines' post-processing is unchanged and the cache (up to 5
             # copies of 1024 x 50257 logits) never holds GPU memory.
-            device_ids = input_ids.to(next(model.parameters()).device)
-            with torch.no_grad():
+            device = next(model.parameters()).device
+            device_ids = input_ids.to(device)
+            with gpu_inference_guard(device), torch.no_grad():
                 outputs = model(device_ids, labels=device_ids)
                 result = {
-                    "logits": outputs.logits.detach().cpu(),
+                    "logits": outputs.logits.detach().float().cpu(),
                     "loss": outputs.loss.item(),
                     "input_ids": input_ids.detach(),
                     "n_tokens": n_tokens,
@@ -113,8 +116,9 @@ def get_distil_outputs(text: str) -> dict:
                 "n_tokens": input_ids.size(1) - 1,
             }
         else:
-            device_ids = input_ids.to(next(model.parameters()).device)
-            with torch.no_grad():
+            device = next(model.parameters()).device
+            device_ids = input_ids.to(device)
+            with gpu_inference_guard(device), torch.no_grad():
                 outputs = model(device_ids, labels=device_ids)
                 result = {
                     "loss": outputs.loss.item(),

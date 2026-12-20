@@ -165,24 +165,35 @@ def _preload_models():
     import threading
 
     def _preload():
+        # Heavy / high-weight models load first so they claim GPU VRAM before
+        # smaller classifiers that run quickly on CPU if VRAM reserve is tight.
         loaders = [
-            ("GPT-2 Medium", "app.engines.perplexity", "_load_model"),
-            ("DistilGPT-2", "app.engines.cross_perplexity", "_load_distil_model"),
-            ("OpenAI detector", "app.engines.classifier_openai", "_load_model"),
-            ("ChatGPT detector", "app.engines.classifier_chatgpt", "_load_model"),
-            ("ReMoDetect DeBERTa", "app.engines.classifier_remodetect", "_load_model"),
-            ("Fakespot RoBERTa", "app.engines.classifier_fakespot", "_init_pool"),
-            ("E5-Small LoRA", "app.engines.classifier_e5", "_init_pool"),
-            ("TMR RoBERTa", "app.engines.classifier_tmr", "_init_pool"),
-            ("BERT-tiny RAID", "app.engines.classifier_bert_raid", "_init_pool"),
             ("Desklib DeBERTa", "app.engines.classifier_desklib", "_load_model"),
             (
                 "SuperAnnotate RoBERTa",
                 "app.engines.classifier_superannotate",
                 "_load_model",
             ),
-            ("Chinese XLM-R", "app.engines.classifier_zh", "_load_model"),
+            ("ReMoDetect DeBERTa", "app.engines.classifier_remodetect", "_load_model"),
+            ("GPT-2 Medium", "app.engines.perplexity", "_load_model"),
+            ("DistilGPT-2", "app.engines.cross_perplexity", "_load_distil_model"),
+            ("Fakespot RoBERTa", "app.engines.classifier_fakespot", "_init_pool"),
+            ("TMR RoBERTa", "app.engines.classifier_tmr", "_init_pool"),
+            ("ChatGPT detector", "app.engines.classifier_chatgpt", "_load_model"),
+            ("OpenAI detector", "app.engines.classifier_openai", "_load_model"),
+            ("E5-Small LoRA", "app.engines.classifier_e5", "_init_pool"),
+            ("BERT-tiny RAID", "app.engines.classifier_bert_raid", "_init_pool"),
         ]
+        skip_zh = any(
+            os.getenv(k, "").strip().lower() in {"1", "true", "yes"}
+            for k in ("SLOPTOTAL_DISABLE_ZH", "SLOPTOTAL_LAZY_ZH")
+        )
+        if skip_zh:
+            log.info("Skipping Chinese XLM-R preload (disabled/lazy)")
+        else:
+            loaders.append(
+                ("Chinese XLM-R", "app.engines.classifier_zh", "_load_model")
+            )
 
         import importlib
 

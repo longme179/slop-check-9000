@@ -7,8 +7,8 @@ from transformers import (
     PreTrainedModel,
 )
 
-from app.autoconfig import get_device
 from app.config import MODEL_REVISIONS
+from app.device_manager import gpu_inference_guard, place_model
 from app.engines.base import (
     LARGE_MODEL_MAX_WINDOWS,
     BaseEngine,
@@ -82,7 +82,7 @@ def _load_model():
                 model = _SuperAnnotateDetector.from_pretrained(
                     _MODEL_NAME, config=config, revision=_REVISION
                 )
-                model.eval().to(get_device())
+                place_model(model, "SuperAnnotate")
                 # Publish the model last: readers test it, so the tokenizer must
                 # already be set and the model already in eval mode when they see it.
                 _model = model
@@ -93,11 +93,11 @@ def _score_chunk(text: str, model, tokenizer) -> float:
     device = next(model.parameters()).device
     inputs = tokenizer(text, return_tensors="pt", truncation=True, max_length=512)
     inputs = {k: v.to(device) for k, v in inputs.items()}
-    with torch.no_grad():
+    with gpu_inference_guard(device), torch.no_grad():
         logits = model(
             input_ids=inputs["input_ids"],
             attention_mask=inputs["attention_mask"],
-        )
+        ).float()
     # Single logit; config id2label is {0: "GENERATED"}, so sigmoid is P(AI).
     return torch.sigmoid(logits[0, 0]).item()
 

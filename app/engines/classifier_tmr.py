@@ -4,8 +4,8 @@ import threading
 import torch
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
-from app.autoconfig import get_device
 from app.config import MODEL_REVISIONS
+from app.device_manager import gpu_inference_guard, place_model
 from app.engines.base import BaseEngine, window_starts
 from app.model_pool import LOAD_LOCK as _load_lock
 from app.model_pool import ModelPool
@@ -22,12 +22,11 @@ _pool_size = int(os.getenv("SLOPTOTAL_POOL_TMR", "1"))
 
 def _load_one_replica():
     """Create a fresh, independent (model, tokenizer) pair."""
-    device = get_device()
     t = AutoTokenizer.from_pretrained(_MODEL_NAME, revision=_REVISION)
     m = AutoModelForSequenceClassification.from_pretrained(
         _MODEL_NAME, revision=_REVISION
     )
-    m.eval().to(device)
+    place_model(m, "TMR")
     return m, t
 
 
@@ -79,8 +78,8 @@ def _score_chunk(text: str, model, tokenizer) -> float:
     device = next(model.parameters()).device
     inputs = tokenizer(text, return_tensors="pt", truncation=True, max_length=512)
     inputs = {k: v.to(device) for k, v in inputs.items()}
-    with torch.inference_mode():
-        logits = model(**inputs).logits
+    with gpu_inference_guard(device), torch.inference_mode():
+        logits = model(**inputs).logits.float()
     if logits.shape[-1] == 1:
         return torch.sigmoid(logits[0, 0]).item()
     probs = torch.softmax(logits, dim=-1)[0]
@@ -95,8 +94,8 @@ def _score_batch(texts: list[str], model, tokenizer) -> list[float]:
         texts, return_tensors="pt", truncation=True, max_length=512, padding=True
     )
     inputs = {k: v.to(device) for k, v in inputs.items()}
-    with torch.inference_mode():
-        logits = model(**inputs).logits
+    with gpu_inference_guard(device), torch.inference_mode():
+        logits = model(**inputs).logits.float()
     if logits.shape[-1] == 1:
         return [torch.sigmoid(logits[i, 0]).item() for i in range(len(texts))]
     ai_idx = _get_ai_index(model) or 1

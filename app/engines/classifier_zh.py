@@ -14,6 +14,7 @@ from AUC 0.76 to 0.98 held out.
 
 import json
 import math
+import os
 
 import numpy as np
 import torch
@@ -144,6 +145,18 @@ class ClassifierChineseEngine(BaseEngine):
         return "https://huggingface.co/Mike0307/ai-text-detector-zh-en"
 
     def analyze(self, text: str) -> EngineResult:
+        if os.getenv("SLOPTOTAL_DISABLE_ZH", "").strip().lower() in {
+            "1",
+            "true",
+            "yes",
+        }:
+            return EngineResult(
+                engine_name=self.name,
+                score=0.5,
+                verdict=score_to_engine_verdict(0.5),
+                details="Disabled (SLOPTOTAL_DISABLE_ZH=1)",
+                description=self.description,
+            )
         if detect_language(text) != _LANGUAGE:
             return EngineResult(
                 engine_name=self.name,
