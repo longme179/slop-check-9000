@@ -23,6 +23,8 @@ torch.set_num_interop_threads(1)
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.openapi.docs import get_swagger_ui_html
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -68,6 +70,7 @@ async def lifespan(app: FastAPI):
     """Application lifespan handler for startup and shutdown."""
     print(format_banner(_hw, _profile, _config))
     log.info(f"Starting SlopTotal (profile={_profile}, device={get_device()})...")
+    write_pid_file()
     await init_database()
     purged = await purge_invalid_cached_reports()
     if purged:
@@ -97,18 +100,94 @@ async def lifespan(app: FastAPI):
     log.info("SlopTotal started")
     yield
     log.info("Shutting down SlopTotal...")
+    cancel_preload()
     retention_task.cancel()
     await queue_manager.stop()
     fast_first.shutdown()
     shutdown_analyzer()
+    cleanup_pid_file()
     log.info("SlopTotal shutdown complete")
 
 
 app = FastAPI(
     title="Slop-Check 9000",
     description="Local AI text detector",
+    docs_url=None,
     lifespan=lifespan,
 )
+
+
+_DOCS_BACK_BAR = """
+<style>
+  .sc-docs-bar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 20px;
+    background: #ffffff;
+    border-bottom: 4px solid #000000;
+    font-family: 'Be Vietnam Pro', 'Inter', system-ui, sans-serif;
+  }
+  .sc-docs-bar__left {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .sc-docs-bar__back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    background: #facc00;
+    color: #000000;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 700;
+    border: 2px solid #000000;
+    border-radius: 5px;
+    box-shadow: 3px 3px 0 0 #000000;
+    transition: transform 120ms ease, box-shadow 120ms ease;
+  }
+  .sc-docs-bar__back:hover {
+    transform: translate(3px, 3px);
+    box-shadow: none;
+  }
+  .sc-docs-bar__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 800;
+    font-size: 15px;
+    color: #000000;
+    text-transform: uppercase;
+  }
+</style>
+<div class="sc-docs-bar">
+  <div class="sc-docs-bar__left">
+    <a class="sc-docs-bar__back" href="/">← Quay lại Slop-Check 9000</a>
+  </div>
+  <span class="sc-docs-bar__brand">
+    <img src="/static/logo-app.svg" alt="" width="28" height="28">
+    API Documentation
+  </span>
+</div>
+"""
+
+
+@app.get("/docs", include_in_schema=False)
+async def custom_swagger_ui() -> HTMLResponse:
+    """Swagger UI with a sticky Neo-Brutalist button to return to the web app."""
+    resp = get_swagger_ui_html(
+        openapi_url=app.openapi_url or "/openapi.json",
+        title="API — Slop-Check 9000",
+        swagger_favicon_url="/static/favicon.svg",
+    )
+    html = bytes(resp.body).decode("utf-8").replace("<body>", f"<body>{_DOCS_BACK_BAR}", 1)
+    return HTMLResponse(content=html)
 
 app.add_middleware(
     CORSMiddleware,
@@ -162,9 +241,44 @@ async def _retention_loop():
             log.warning(f"Retention purge failed: {e}")
 
 
+import threading as _threading
+
 _preload_active = False
 _preload_done = 0
 _preload_total = 6
+_preload_cancel = _threading.Event()
+
+
+def cancel_preload() -> None:
+    """Signal any in-progress background model preloading thread to stop."""
+    _preload_cancel.set()
+
+
+def write_pid_file() -> None:
+    """Record this process PID into SLOPTOTAL_PID_FILE when launched as a daemon."""
+    pid_path = os.getenv("SLOPTOTAL_PID_FILE", "").strip()
+    if not pid_path:
+        return
+    try:
+        os.makedirs(os.path.dirname(pid_path), exist_ok=True)
+        with open(pid_path, "w", encoding="utf-8") as fh:
+            fh.write(f"{os.getpid()}\n")
+    except OSError:
+        pass
+
+
+def cleanup_pid_file() -> None:
+    """Remove SLOPTOTAL_PID_FILE if it belongs to this process."""
+    pid_path = os.getenv("SLOPTOTAL_PID_FILE", "").strip()
+    if not pid_path:
+        return
+    try:
+        with open(pid_path, encoding="utf-8") as fh:
+            recorded = fh.read().strip()
+        if recorded == str(os.getpid()):
+            os.remove(pid_path)
+    except OSError:
+        pass
 
 
 def get_preload_state() -> dict:
@@ -186,11 +300,10 @@ def trigger_preload() -> bool:
 
 def _preload_models():
     """Preload ML models in background thread."""
-    import threading
-
     global _preload_active, _preload_done, _preload_total
     if _preload_active:
         return
+    _preload_cancel.clear()
     _preload_active = True
     _preload_done = 0
 
@@ -216,6 +329,9 @@ def _preload_models():
             import importlib
 
             for name, module_path, func_name in loaders:
+                if _preload_cancel.is_set():
+                    log.info("Model preloading cancelled")
+                    break
                 status_key = (
                     f"{module_path.rsplit('.', 1)[1]}:{func_name}"
                     if module_path.endswith("gpt2_cache")
@@ -224,6 +340,9 @@ def _preload_models():
                 try:
                     mod = importlib.import_module(module_path)
                     getattr(mod, func_name)()
+                    if _preload_cancel.is_set():
+                        log.info("Model preloading cancelled during load")
+                        break
                     mark_loaded(status_key)
                     _preload_done += 1
                     log.info(f"Preloaded {name}")
@@ -232,11 +351,12 @@ def _preload_models():
                     _preload_done += 1
                     log.warning(f"{name} preload failed: {e}")
 
-            log.info("Model preloading complete — engines ready")
+            if not _preload_cancel.is_set():
+                log.info("Model preloading complete — engines ready")
         finally:
             _preload_active = False
 
-    threading.Thread(target=_preload, daemon=True).start()
+    _threading.Thread(target=_preload, daemon=True).start()
 
 
 @app.get("/health")

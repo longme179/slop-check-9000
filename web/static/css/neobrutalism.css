@@ -1255,7 +1255,7 @@ a.nb-engine__name:hover {
 /* ==========================================================================
    Responsive & Reduced Motion
    ========================================================================== */
-@media (max-width: 960px) {
+@media (max-width: 1020px) {
   .nb-nav {
     order: 2;
     margin-left: auto;
@@ -1266,11 +1266,14 @@ a.nb-engine__name:hover {
     flex: 1 0 100%;
     margin-left: 0;
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
   .nb-hud__bar {
     flex: 1;
-    max-width: 260px;
+    min-width: 56px;
+    max-width: 240px;
     width: auto;
   }
 }

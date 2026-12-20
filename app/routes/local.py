@@ -5,15 +5,23 @@ public deployments never expose local history or GPU controls.
 """
 
 import asyncio
+import logging
 import os
+import signal
+import threading
+import time
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 
 from app.database import delete_report, get_recent_reports
 from app.device_manager import get_vram_status, unload_all_models
 from app.engine_status import get_health_summary
 
+log = logging.getLogger("sloptotal.routes.local")
 router = APIRouter(prefix="/api/local", tags=["Local Desktop"])
+_shutdown_lock = threading.Lock()
+_shutting_down = False
+_LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost"}
 
 
 def _is_local_mode() -> bool:
@@ -63,6 +71,51 @@ async def local_vram_warmup():
 
     started = trigger_preload()
     return {"started": started, **get_vram_status()}
+
+
+@router.post("/shutdown")
+async def local_shutdown(request: Request):
+    """Release all VRAM/RAM models and cleanly terminate this background server."""
+    global _shutting_down
+    _require_local()
+    client_host = request.client.host if request.client else ""
+    if client_host not in _LOOPBACK_HOSTS:
+        raise HTTPException(
+            status_code=403, detail="Shutdown is only allowed from localhost"
+        )
+
+    pid = os.getpid()
+    with _shutdown_lock:
+        if _shutting_down:
+            return {"shutting_down": True, "pid": pid, "unloaded": 0}
+        _shutting_down = True
+
+    from app.main import cancel_preload, cleanup_pid_file
+
+    cancel_preload()
+    unload_info = await asyncio.to_thread(unload_all_models)
+    cleanup_pid_file()
+
+    def _terminate_process() -> None:
+        # Allow the HTTP 200 response to flush before terminating.
+        time.sleep(0.18)
+        log.info(f"Local shutdown requested — terminating PID {pid}")
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except OSError:
+            pass
+        # Watchdog: guarantee zero lingering background process if any worker hangs.
+        time.sleep(3.0)
+        log.warning(f"Force-exiting PID {pid} after graceful shutdown timeout")
+        os._exit(0)
+
+    threading.Thread(target=_terminate_process, daemon=True).start()
+    return {
+        "shutting_down": True,
+        "pid": pid,
+        "unloaded": unload_info.get("unloaded", 0),
+        "vram_used_mb": unload_info.get("vram_used_mb", 0),
+    }
 
 
 @router.get("/history")

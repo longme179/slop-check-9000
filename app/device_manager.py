@@ -169,8 +169,10 @@ def unload_all_models() -> dict:
 
         reset_status()
         gc.collect()
+        gc.collect()
         if torch.cuda.is_available():
             try:
+                torch.cuda.synchronize()
                 torch.cuda.empty_cache()
                 torch.cuda.ipc_collect()
             except Exception:

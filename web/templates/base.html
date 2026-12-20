@@ -27,6 +27,7 @@
                     <span class="nb-hud__text" id="gpu-hud-text">GPU: đang kiểm tra…</span>
                     <span class="nb-hud__bar" aria-hidden="true"><span class="nb-hud__fill" id="gpu-hud-fill"></span></span>
                     <button type="button" class="nb-btn nb-btn--neutral nb-btn--sm" id="gpu-sleep-btn">Ngủ GPU</button>
+                    <button type="button" class="nb-btn nb-btn--danger nb-btn--sm" id="server-stop-btn" title="Giải phóng toàn bộ VRAM/RAM và tắt tiến trình ngầm">Tắt server</button>
                 </div>
                 {% endif %}
 
@@ -43,6 +44,22 @@
             </div>
         </main>
     </div>
+
+    {% if local_mode %}
+    <div id="shutdown-overlay" class="nb-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="shutdown-title" hidden>
+        <div class="nb-dialog">
+            <span class="nb-badge nb-badge--slop nb-badge--mono" id="shutdown-badge">TẮT TIẾN TRÌNH NGẦM</span>
+            <h2 class="nb-title" id="shutdown-title" style="margin-top: 10px;">Giải phóng bộ nhớ &amp; tắt server?</h2>
+            <p id="shutdown-desc" style="margin: 10px 0;">Toàn bộ model sẽ được giải phóng khỏi VRAM/RAM và tiến trình chạy ngầm Slop-Check 9000 sẽ kết thúc hoàn toàn.</p>
+            <p class="nb-meta" id="shutdown-status" aria-live="polite" hidden></p>
+            <div class="nb-actions" style="margin-top: 16px;">
+                <button type="button" class="nb-btn nb-btn--neutral" id="shutdown-cancel">Hủy</button>
+                <button type="button" class="nb-btn nb-btn--danger" id="shutdown-confirm">Giải phóng &amp; Tắt ngay</button>
+                <button type="button" class="nb-btn nb-btn--main" id="shutdown-close-tab" hidden>Đóng tab</button>
+            </div>
+        </div>
+    </div>
+    {% endif %}
 
     <div id="nb-toast" class="nb-toast" role="status" aria-live="polite" hidden></div>
     <script src="/static/js/nb-shell.js"></script>
