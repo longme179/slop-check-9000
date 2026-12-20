@@ -18,6 +18,12 @@ AI_OPENERS = [
     r"(?:it'?s no (?:secret|surprise)|there'?s no denying) that",
     r"as (?:technology|the world|we|society) continues to",
     r"the (?:rise|emergence|advent|proliferation) of",
+    # Vietnamese AI openers
+    r"trong (?:thế giới|xã hội) hiện đại",
+    r"trong (?:kỷ nguyên|thời đại) (?:số|công nghệ|hiện đại|ngày nay|ai)",
+    r"khi nói đến\b",
+    r"hãy cùng (?:khám phá|tìm hiểu|đi sâu)",
+    r"không thể phủ nhận rằng",
 ]
 
 AI_CLOSERS = [
@@ -31,6 +37,11 @@ AI_CLOSERS = [
     r"(?:it'?s clear|one thing is (?:clear|certain)) that",
     r"(?:in this ever|in our ever|in an ever)",
     r"(?:remember|keep in mind),? (?:it'?s|the)",
+    # Vietnamese AI closers
+    r"(?:nói )?tóm lại,?",
+    r"nhìn chung,?",
+    r"(?:tổng kết|kết luận) lại,?",
+    r"hy vọng (?:rằng )?(?:bài viết|những thông tin|chia sẻ) (?:này|trên)",
 ]
 
 FILLER_PATTERNS = [
@@ -42,6 +53,12 @@ FILLER_PATTERNS = [
     r"(?:first and foremost|last but not least)",
     r"(?:without (?:a )?doubt|beyond (?:a )?shadow of (?:a )?doubt)",
     r"(?:serves as|acts as) (?:a )?(?:powerful |key |critical )?(?:reminder|testament|example|illustration)",
+    # Vietnamese AI filler patterns
+    r"không chỉ\b.{3,80}\bmà còn",
+    r"một mặt\b.{3,120}\bmặt khác",
+    r"(?:điều )?(?:quan trọng|đáng) (?:cần )?(?:lưu ý|nhấn mạnh|ghi nhớ) (?:là|rằng)",
+    r"cần lưu ý rằng",
+    r"như đã (?:đề cập|nói) ở trên",
 ]
 
 
@@ -98,7 +115,7 @@ class FormulaicEngine(BaseEngine):
         for s in sents:
             s = s.strip()
             if s:
-                word = re.match(r"[A-Za-z]+", s)
+                word = re.match(r"[^\W\d_]+", s)
                 if word:
                     first_words.append(word.group().lower())
         if len(first_words) >= 5:

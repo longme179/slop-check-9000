@@ -31,7 +31,10 @@ CONFIDENT = (15.0, 80.0)
 # Engines that only score one language. On any other language their score is
 # ignored (counted as 0.5, which adds nothing), so they never move the score of
 # a text they were not run on and the report never waits for them.
-LANGUAGE_ONLY: dict[str, str] = {}
+LANGUAGE_ONLY: dict[str, str] = {
+    "classifier_vanguard": "en",
+    "classifier_tabularis": "vi",
+}
 
 
 def _applies(key: str, lang: str) -> bool:
@@ -68,7 +71,12 @@ def scoring_engines(text: str) -> frozenset[str]:
     reported the overall score is final.
     """
     lang = detect_language(text)
-    section = "english" if lang == "en" else "multilingual"
+    if lang == "en":
+        section = "english"
+    elif lang == "vi" and "vietnamese" in _CALIBRATION:
+        section = "vietnamese"
+    else:
+        section = "multilingual"
     weights = _CALIBRATION[section]["weights"]
     return frozenset(
         key for key, weight in weights.items() if weight > 0 and _applies(key, lang)
@@ -93,7 +101,7 @@ def score_range(engine_scores: dict[str, float], text: str) -> tuple[float, floa
 
 def language_support(lang: str) -> str:
     """How far detection is trusted in a language: supported, experimental or unsupported."""
-    if lang == "en":
+    if lang == "en" or (lang == "vi" and "vietnamese" in _CALIBRATION):
         return "supported"
     return (
         _CALIBRATION["multilingual"]["languages"]
@@ -121,13 +129,13 @@ def calibrated_score(
     lang = detect_language(text)
     words = count_words(text)
     engine_scores = {k: v for k, v in engine_scores.items() if _applies(k, lang)}
-    if lang == "en":
-        english = _CALIBRATION["english"]
-        z = _weighted(english, engine_scores)
-        k = english["length_k"]
+    if lang == "en" or (lang == "vi" and "vietnamese" in _CALIBRATION):
+        cal = _CALIBRATION["english" if lang == "en" else "vietnamese"]
+        z = _weighted(cal, engine_scores)
+        k = cal["length_k"]
         reliability = words / (words + k) if k else 1.0
-        z = reliability * z + (1 - reliability) * english["length_neutral"]
-        score = _interpolate(z, english["band_knots"])
+        z = reliability * z + (1 - reliability) * cal["length_neutral"]
+        score = _interpolate(z, cal["band_knots"])
     else:
         multilingual = _CALIBRATION["multilingual"]
         offset = (
@@ -158,22 +166,28 @@ def _confidence(score: float, words: int, support: str) -> str:
     return "high"
 
 
-def quick_score(engine_scores: dict[str, float], text: str) -> tuple[float, str]:
-    """0-100 score and confidence for the quick path (/api/quick-score and
-    /api/paragraph-score), from its four classifiers and two heuristics.
+def quick_score(
+    engine_scores: dict[str, float], text: str, lang: str | None = None
+) -> tuple[float, str]:
+    """0-100 score and confidence for the quick, paragraph, and sentence-highlight paths.
 
-    The same model as the full report, fitted on SlopBench over only the engines
-    the quick path runs (tests/eval/slopbench/fit_quick.py): short texts are
-    pulled toward a neutral score and the band edges sit where a measured share
-    of human text begins. There is no separate non-English fit for this path,
-    so its confidence follows the language's support like the full report's.
+    Uses the dedicated Vietnamese quick fit ("quick_vi") on Vietnamese text and
+    the English quick fit ("quick") otherwise. Passing `lang` lets callers like
+    sentence highlighting pin the document's language for short sentences.
     """
-    quick = _CALIBRATION["quick"]
+    resolved_lang = lang or detect_language(text)
+    section_key = (
+        "quick_vi"
+        if resolved_lang == "vi" and "quick_vi" in _CALIBRATION
+        else "quick"
+    )
+    quick = _CALIBRATION[section_key]
+    filtered = {k: v for k, v in engine_scores.items() if _applies(k, resolved_lang)}
     words = count_words(text)
-    z = _weighted(quick, engine_scores)
+    z = _weighted(quick, filtered)
     k = quick["length_k"]
     reliability = words / (words + k) if k else 1.0
     z = reliability * z + (1 - reliability) * quick["length_neutral"]
     score = _interpolate(z, quick["band_knots"])
-    support = language_support(detect_language(text))
+    support = language_support(resolved_lang)
     return round(score, 1), _confidence(score, words, support)

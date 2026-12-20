@@ -22,7 +22,7 @@ def _results(score: float) -> dict[str, EngineResult]:
 
 def test_the_calibration_weighs_exactly_the_registered_engines():
     registered = {key for key, _ in _engines}
-    for section in ("english", "multilingual"):
+    for section in ("english", "vietnamese", "multilingual"):
         assert set(_CALIBRATION[section]["weights"]) == registered
         assert all(weight >= 0 for weight in _CALIBRATION[section]["weights"].values())
 
@@ -128,19 +128,33 @@ def test_a_thai_text_is_not_held_back_as_a_short_text():
     assert once == repeated
 
 
-def test_the_chinese_engine_only_moves_chinese_scores():
-    """classifier_zh is ignored outside Chinese, whatever it reports."""
-    from tests.test_engine_order import CHINESE, SPANISH
-
+def test_vietnamese_and_english_language_only_engines_are_isolated():
+    """classifier_tabularis only moves Vietnamese scores; classifier_vanguard only moves English scores."""
+    vi_text = (
+        "Hội đồng thành phố đã thông qua kế hoạch phát triển hạ tầng sau nhiều tháng tranh luận sôi nổi, "
+        "với sự tham gia đóng góp ý kiến từ đông đảo người dân địa phương và các chuyên gia quy hoạch đô thị "
+        "nhằm đảm bảo tính bền vững lâu dài cho khu vực."
+    )
     base = {key: 0.6 for key, _ in _engines}
-    for text in (SPANISH, AI_TEXT):
-        low, _, _ = calibrated_score({**base, "classifier_zh": 0.01}, text)
-        high, _, _ = calibrated_score({**base, "classifier_zh": 0.99}, text)
-        assert low == high
-    low, _, lang = calibrated_score({**base, "classifier_zh": 0.01}, CHINESE)
-    high, _, _ = calibrated_score({**base, "classifier_zh": 0.99}, CHINESE)
-    assert lang == "zh" and high > low
+
+    # Tabularis does not move English scores, but moves Vietnamese scores.
+    en_low, _, en_lang = calibrated_score({**base, "classifier_tabularis": 0.01}, AI_TEXT)
+    en_high, _, _ = calibrated_score({**base, "classifier_tabularis": 0.99}, AI_TEXT)
+    assert en_lang == "en" and en_low == en_high
+
+    vi_low, _, vi_lang = calibrated_score({**base, "classifier_tabularis": 0.01}, vi_text)
+    vi_high, _, _ = calibrated_score({**base, "classifier_tabularis": 0.99}, vi_text)
+    assert vi_lang == "vi" and vi_high > vi_low
+
+    # Vanguard does not move Vietnamese scores, but moves English scores.
+    vi_v_low, _, _ = calibrated_score({**base, "classifier_vanguard": 0.01}, vi_text)
+    vi_v_high, _, _ = calibrated_score({**base, "classifier_vanguard": 0.99}, vi_text)
+    assert vi_v_low == vi_v_high
+
+    en_v_low, _, _ = calibrated_score({**base, "classifier_vanguard": 0.01}, AI_TEXT)
+    en_v_high, _, _ = calibrated_score({**base, "classifier_vanguard": 0.99}, AI_TEXT)
+    assert en_v_high > en_v_low
 
 
-def test_chinese_is_supported():
-    assert language_support("zh") == "supported"
+def test_vietnamese_is_supported():
+    assert language_support("vi") == "supported"

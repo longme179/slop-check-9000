@@ -58,3 +58,20 @@ def test_find_ai_phrase_spans_non_overlapping_and_covers_openers_markers():
     for prev, curr in zip(spans, spans[1:], strict=False):
         assert prev["end"] <= curr["start"]
         assert text[curr["start"] : curr["end"]] == curr["text"]
+
+
+def test_find_vietnamese_ai_phrase_spans():
+    text = (
+        "Trong kỷ nguyên số, công nghệ không chỉ thay đổi cách làm việc mà còn đóng vai trò then chốt "
+        "trong giáo dục. Tóm lại, cần lưu ý rằng chất lượng nội dung mới là yếu tố quyết định."
+    )
+    spans = find_ai_phrase_spans(text)
+    assert spans
+    categories = {s["category"] for s in spans}
+    assert "opener" in categories
+    assert "marker" in categories
+    assert "closer" in categories
+    assert "filler" in categories
+    for prev, curr in zip(spans, spans[1:], strict=False):
+        assert prev["end"] <= curr["start"]
+        assert text[curr["start"] : curr["end"]] == curr["text"]

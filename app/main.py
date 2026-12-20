@@ -245,7 +245,7 @@ import threading as _threading
 
 _preload_active = False
 _preload_done = 0
-_preload_total = 6
+_preload_total = 3
 _preload_cancel = _threading.Event()
 
 
@@ -310,19 +310,12 @@ def _preload_models():
     def _preload():
         global _preload_active, _preload_done, _preload_total
         try:
-            # Heavy / high-weight English models load first so they claim GPU VRAM
-            # before smaller classifiers.
+            # Preload the 3 core models (~1.6 GB VRAM + 0 MB VRAM ONNX CPU).
+            # Tabularis ModernBERT stays lazy and only loads when Vietnamese text is scanned.
             loaders = [
                 ("Gradient DeBERTa", "app.engines.classifier_gradient", "_load_model"),
-                ("Desklib DeBERTa", "app.engines.classifier_desklib", "_load_model"),
-                (
-                    "SuperAnnotate RoBERTa",
-                    "app.engines.classifier_superannotate",
-                    "_load_model",
-                ),
-                ("GPT-2 Medium", "app.engines.gpt2_cache", "_load_gpt2_model"),
-                ("DistilGPT-2", "app.engines.gpt2_cache", "_load_distil_model"),
-                ("Fakespot RoBERTa", "app.engines.classifier_fakespot", "_init_pool"),
+                ("Vanguard ModernBERT", "app.engines.classifier_vanguard", "_load_model"),
+                ("Multilingual mmBERT", "app.engines.classifier_mmbert", "_load_model"),
             ]
             _preload_total = len(loaders)
 
@@ -332,11 +325,7 @@ def _preload_models():
                 if _preload_cancel.is_set():
                     log.info("Model preloading cancelled")
                     break
-                status_key = (
-                    f"{module_path.rsplit('.', 1)[1]}:{func_name}"
-                    if module_path.endswith("gpt2_cache")
-                    else module_path.rsplit(".", 1)[1]
-                )
+                status_key = module_path.rsplit(".", 1)[1]
                 try:
                     mod = importlib.import_module(module_path)
                     getattr(mod, func_name)()

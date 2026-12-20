@@ -94,7 +94,7 @@
     var inspIdx = document.getElementById("insp-idx");
     var inspScore = document.getElementById("insp-score");
     var inspGrad = document.getElementById("insp-grad");
-    var inspFake = document.getElementById("insp-fake");
+    var inspSecond = document.getElementById("insp-second");
     var inspMarkers = document.getElementById("insp-markers");
     var highlightRan = false;
     var activeSentEl = null;
@@ -113,7 +113,7 @@
             inspScore.className = "nb-badge nb-badge--mono";
             inspScore.textContent = "Quá ngắn để chấm riêng (< 5 từ)";
             inspGrad.hidden = true;
-            inspFake.hidden = true;
+            inspSecond.hidden = true;
         } else {
             var b = bandIndex(sent.score);
             inspScore.className = "nb-badge nb-badge--mono nb-badge--" + sent.band;
@@ -124,11 +124,17 @@
             } else {
                 inspGrad.hidden = true;
             }
-            if (sent.signals && typeof sent.signals.fakespot === "number") {
-                inspFake.textContent = "Fakespot: " + sent.signals.fakespot.toFixed(1) + "%";
-                inspFake.hidden = false;
+            if (sent.signals && typeof sent.signals.vanguard === "number") {
+                inspSecond.textContent = "Vanguard: " + sent.signals.vanguard.toFixed(1) + "%";
+                inspSecond.hidden = false;
+            } else if (sent.signals && typeof sent.signals.mmbert === "number") {
+                inspSecond.textContent = "mmBERT: " + sent.signals.mmbert.toFixed(1) + "%";
+                inspSecond.hidden = false;
+            } else if (sent.signals && typeof sent.signals.tabularis === "number") {
+                inspSecond.textContent = "Tabularis: " + sent.signals.tabularis.toFixed(1) + "%";
+                inspSecond.hidden = false;
             } else {
-                inspFake.hidden = true;
+                inspSecond.hidden = true;
             }
         }
 

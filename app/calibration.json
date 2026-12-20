@@ -1,23 +1,18 @@
 {
   "version": "2026-12-20",
-  "source": "tests/eval/slopbench (English 12-engine refit with Gradient DeBERTa)",
+  "source": "SlopBench EN (5,581 rows LOSO) + Vietnamese VI-clean (240 rows 5-fold CV)",
   "multilingual": {
     "short_alpha": 82.64,
     "short_ref_words": 150,
-    "intercept": 5.8944,
+    "intercept": 1.0,
     "weights": {
-      "binoculars": 0.0,
-      "burstiness": 0.1098,
-      "classifier_desklib": 0.0432,
-      "classifier_fakespot": 0.0,
+      "classifier_gradient": 0.4,
+      "classifier_vanguard": 0.0,
+      "classifier_mmbert": 0.85,
+      "classifier_tabularis": 0.0,
+      "structural": 0.2,
       "formulaic": 0.0,
-      "linguistic": 0.0156,
-      "readability": 0.0,
-      "sentiment": 0.0,
-      "structural": 0.2197,
-      "classifier_superannotate": 0.1836,
-      "vocabulary": 0.0,
-      "classifier_gradient": 0.0
+      "linguistic": 0.02
     },
     "default_offset": -0.564,
     "languages": {
@@ -80,83 +75,155 @@
     }
   },
   "english": {
-    "intercept": 0.4735,
+    "intercept": -0.7731,
     "weights": {
-      "binoculars": 0.2207,
-      "burstiness": 0.0204,
-      "classifier_desklib": 0.0215,
-      "classifier_fakespot": 0.1082,
-      "formulaic": 0.028,
-      "classifier_gradient": 0.8587,
-      "linguistic": 0.0,
-      "readability": 0.1427,
-      "sentiment": 0.0,
-      "structural": 0.1747,
-      "classifier_superannotate": 0.0507,
-      "vocabulary": 0.0
+      "classifier_gradient": 0.6638,
+      "classifier_vanguard": 0.3327,
+      "classifier_mmbert": 0.5254,
+      "classifier_tabularis": 0.0,
+      "structural": 0.1472,
+      "formulaic": 0.0523,
+      "linguistic": 0.0
     },
     "length_k": 30.0,
-    "length_neutral": -0.3,
+    "length_neutral": -0.8,
     "band_knots": [
       [
-        -8.5775,
+        -8.9232,
         0.0
       ],
       [
-        -2.5775,
+        -2.9232,
         30.0
       ],
       [
-        -0.9368,
+        -1.4006,
         45.0
       ],
       [
-        0.194,
+        -0.5593,
         55.0
       ],
       [
-        1.6827,
+        1.1991,
         80.0
       ],
       [
-        5.6827,
+        5.1991,
+        100.0
+      ]
+    ]
+  },
+  "vietnamese": {
+    "intercept": 1.6206,
+    "weights": {
+      "classifier_gradient": 0.4833,
+      "classifier_vanguard": 0.0,
+      "classifier_mmbert": 0.3769,
+      "classifier_tabularis": 0.6824,
+      "structural": 0.411,
+      "formulaic": 0.0,
+      "linguistic": 0.1264
+    },
+    "length_k": 30.0,
+    "length_neutral": -1.5,
+    "band_knots": [
+      [
+        -6.8287,
+        0.0
+      ],
+      [
+        -0.8287,
+        30.0
+      ],
+      [
+        -0.6425,
+        45.0
+      ],
+      [
+        -0.5925,
+        55.0
+      ],
+      [
+        0.3604,
+        80.0
+      ],
+      [
+        4.3604,
         100.0
       ]
     ]
   },
   "quick": {
-    "intercept": -1.0539,
+    "intercept": -1.6366,
     "weights": {
-      "classifier_gradient": 0.8843,
-      "classifier_fakespot": 0.1532,
-      "linguistic": 0.0,
-      "formulaic": 0.0441
+      "classifier_gradient": 0.7405,
+      "classifier_vanguard": 0.4112,
+      "formulaic": 0.0555,
+      "linguistic": 0.0
     },
     "length_k": 30.0,
-    "length_neutral": -1.0,
+    "length_neutral": -0.8,
     "band_knots": [
       [
-        -8.5257,
+        -8.7533,
         0.0
       ],
       [
-        -2.5257,
+        -2.7533,
         30.0
       ],
       [
-        -1.0978,
+        -1.2691,
         45.0
       ],
       [
-        -0.0063,
+        -0.2678,
         55.0
       ],
       [
-        1.6415,
+        1.458,
         80.0
       ],
       [
-        5.6415,
+        5.458,
+        100.0
+      ]
+    ]
+  },
+  "quick_vi": {
+    "intercept": 0.7955,
+    "weights": {
+      "classifier_gradient": 0.3553,
+      "classifier_mmbert": 0.7162,
+      "formulaic": 0.0,
+      "linguistic": 0.208
+    },
+    "length_k": 5.0,
+    "length_neutral": -0.4,
+    "band_knots": [
+      [
+        -6.8043,
+        0.0
+      ],
+      [
+        -0.8043,
+        30.0
+      ],
+      [
+        -0.5369,
+        45.0
+      ],
+      [
+        -0.4869,
+        55.0
+      ],
+      [
+        -0.4369,
+        80.0
+      ],
+      [
+        3.5631,
         100.0
       ]
     ]

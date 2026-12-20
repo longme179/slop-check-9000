@@ -112,6 +112,28 @@ AI_MARKERS = [
     ("en la era digital", 2),
     ("resulta fundamental", 2),
     ("no cabe duda", 2),
+    # Vietnamese high-precision AI cliché markers (0% FP on human news/Wikipedia)
+    ("trong kỷ nguyên số", 3),
+    ("trong thời đại số", 3),
+    ("trong thế giới hiện đại", 3),
+    ("đóng vai trò then chốt", 3),
+    ("không thể phủ nhận", 3),
+    ("điều quan trọng cần lưu ý", 3),
+    ("một bức tranh toàn cảnh", 3),
+    ("một cách toàn diện", 2),
+    ("một cách hiệu quả", 2),
+    ("đóng vai trò quan trọng", 2),
+    ("cần lưu ý rằng", 2),
+    ("mang lại nhiều lợi ích", 2),
+    ("mở ra nhiều cơ hội", 2),
+    ("đa dạng và phong phú", 2),
+    ("hãy cùng khám phá", 2),
+    ("hãy cùng tìm hiểu", 2),
+    ("đi sâu vào", 2),
+    ("tối ưu hóa", 2),
+    ("góp phần không nhỏ", 2),
+    ("như đã đề cập", 1),
+    ("trong xã hội hiện đại", 2),
 ]
 
 
@@ -122,7 +144,7 @@ class LinguisticEngine(BaseEngine):
 
     @property
     def description(self) -> str:
-        return "Detects AI-preferred words and phrases (delve, tapestry, landscape...)"
+        return "Phát hiện từ/cụm sáo rỗng AI thường dùng (tiếng Anh & tiếng Việt)"
 
     @property
     def code(self) -> str:

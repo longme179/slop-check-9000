@@ -32,10 +32,8 @@ _DTYPE_MAP = {
 # Engine modules holding PyTorch model references that can be released on Sleep GPU.
 _PYTORCH_ENGINE_ATTRS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("app.engines.classifier_gradient", ("_model",)),
-    ("app.engines.classifier_desklib", ("_model",)),
-    ("app.engines.classifier_superannotate", ("_model",)),
-    ("app.engines.gpt2_cache", ("_gpt2_model", "_distil_model")),
-    ("app.engines.classifier_fakespot", ("_model",)),
+    ("app.engines.classifier_vanguard", ("_model",)),
+    ("app.engines.classifier_tabularis", ("_model",)),
 )
 
 
@@ -144,13 +142,6 @@ def unload_all_models() -> dict:
     global _gpu_sleeping
     unloaded = 0
     with LOAD_LOCK, _GPU_INFERENCE_LOCK:
-        try:
-            from app.engines import gpt2_cache
-
-            gpt2_cache.clear_caches()
-        except Exception:
-            pass
-
         for module_path, attrs in _PYTORCH_ENGINE_ATTRS:
             try:
                 mod = importlib.import_module(module_path)

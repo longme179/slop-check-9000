@@ -53,6 +53,9 @@ FUNCTION_WORDS = {
 }
 _WORDS = {lang: set(words.split()) for lang, words in FUNCTION_WORDS.items()}
 _TOKEN = re.compile(r"[^\W\d_]+", re.UNICODE)
+# Uniquely Vietnamese letters (ơ/ư and the Vietnamese Extended Latin block U+1EA0-U+1EF9)
+# never occur in any other Latin-script language in FUNCTION_WORDS.
+_VI_UNIQUE = re.compile(r"[ơƠưƯ\u1ea0-\u1ef9]")
 _CJK = re.compile(r"[\u3040-\u30ff\u4e00-\u9fff]")
 _CJK_PUNCTUATION = re.compile(r"[\u3000-\u303f\uff00-\uffef]")
 # Chinese and Japanese, Thai, Lao, Myanmar and Khmer: scripts written without
@@ -133,6 +136,8 @@ def detect_language(text: str) -> str:
     simple = {"hangul": "ko", "arabic": "ar", "devanagari": "hi"}
     if script in simple:
         return simple[script]
+    if script == "latin" and len(_VI_UNIQUE.findall(text)) >= 2:
+        return "vi"
     tokens = [t.lower() for t in _TOKEN.findall(text) if len(t) > 1]
     if not tokens:
         return "other"

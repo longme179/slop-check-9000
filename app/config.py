@@ -30,9 +30,6 @@ FIRST_PARTY_ORIGINS = os.getenv(
 # See app/direct_quota.py.
 DIRECT_DAILY_LIMIT = int(os.getenv("SLOPTOTAL_DIRECT_DAILY_LIMIT", "0"))
 
-# GPT-2 model name for perplexity engines
-GPT2_MODEL = "gpt2-medium"
-
 # Every Hugging Face model an engine loads, pinned to the exact commit the
 # calibration in app/calibration.json was fitted on. Without a pin a cold start
 # resolves `main` to whatever the author last pushed, and new weights would move
@@ -40,14 +37,10 @@ GPT2_MODEL = "gpt2-medium"
 # SHA here and re-run the SlopBench corpora (tests/eval/slopbench/README.md);
 # scripts/check_model_updates.py reports pins that upstream has moved past.
 MODEL_REVISIONS = {
-    "gpt2-medium": "6dcaa7a952f72f9298047fd5137cd6e4f05f41da",
-    "distilgpt2": "2290a62682d06624634c1f46a6ad5be0f47f38aa",
-    "FacebookAI/roberta-large": "722cf37b1afa9454edce342e7895e588b6ff1d59",
-    "fakespot-ai/roberta-base-ai-text-detection-v1": "f9cdb14d1f8b105f597d80fa7b56f20c6ea0e9db",
-    "SuperAnnotate/ai-detector-low-fpr": "bd9e8d715c10c93399647fee65a1100f9e6e0f54",
-    "desklib/ai-text-detector-v1.01": "5fdea974cd4287c61674951ec78803aa274e2fb7",
     "ShantanuT01/gradient-ai-text-detector": "c2e8b6df87f8a211cbffb713fa9873a0c3a9713f",
-    "sloptotal/multilingual-fast-ai-detector-small": "78d023455db804c9a6e04fccbec6a41e259f8350",
+    "ShantanuT01/vanguard-ai-text-detector": "823061be63b90f2b42f64ac1e1f82772e872533b",
+    "tabularisai/ai-text-detection": "4bf4a146a66df346e5b54e4b5ebda3fee1a19a86",
+    "sloptotal/multilingual-fast-ai-detector": "c097a4ca9f515ab6df517685765437ba5d97e03e",
 }
 
 # Opt-in fast ONNX path for web fast=True scans and /api/quick-score.

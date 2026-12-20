@@ -74,13 +74,12 @@ log = logging.getLogger("sloptotal.fast_first")
 
 FAST_KEY = "classifier_sloptotal_fast"
 
-# The three largest models, the costliest engines of a full analysis: never
-# run without being asked for.
+# The largest GPU models of a full analysis: never run without being asked for.
 LARGE_ENGINES = frozenset(
-    {"classifier_gradient", "classifier_desklib", "classifier_superannotate"}
+    {"classifier_gradient", "classifier_vanguard", "classifier_tabularis"}
 )
-GPT2_ENGINES = frozenset({"binoculars", "burstiness"})
-TINY_ENGINES: frozenset[str] = frozenset()
+GPT2_ENGINES: frozenset[str] = frozenset()
+TINY_ENGINES: frozenset[str] = frozenset({"classifier_mmbert"})
 
 # The tag of a fast-first report whose full analysis has run. Kept apart from
 # CALIBRATION_VERSION because the report also carries the fast model's row,
@@ -370,12 +369,8 @@ def _store(report_id: str, key: str, result: EngineResult) -> None:
 
 
 def _free_gpt2(text: str) -> None:
-    try:
-        from app.engines.gpt2_cache import clear_caches
-
-        clear_caches(text)
-    except Exception:
-        pass
+    """No-op kept for call-site compatibility after retiring GPT-2 engines."""
+    return None
 
 
 def status() -> dict:

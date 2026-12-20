@@ -98,7 +98,7 @@ def _report_notes(report, tag: str | None = None) -> list[str]:
     notes = []
     if report.language_support == "unsupported":
         notes.append(
-            "Ngôn ngữ của văn bản này (bao gồm tiếng Việt) chưa được hiệu chuẩn đầy đủ — chỉ nên xem điểm số như tín hiệu tham khảo."
+            "Ngôn ngữ của văn bản này chưa được hiệu chuẩn riêng (hỗ trợ tối ưu cho tiếng Anh và tiếng Việt) — chỉ nên xem điểm số như tín hiệu tham khảo."
         )
     elif report.language_support == "experimental":
         notes.append(

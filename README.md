@@ -5,19 +5,20 @@
 <h1 align="center">Slop-Check 9000</h1>
 
 <p align="center">
-  <strong>Local-first AI text detector with 12 calibrated engines, 6 GB VRAM optimization, and a Neo-Brutalist web UI.</strong>
+  <strong>Local-first English &amp; Vietnamese AI text detector with 7 calibrated engines, ~1.7 GB VRAM footprint, and a Neo-Brutalist web UI.</strong>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/engines-12%20calibrated-FACC00?style=flat-square&labelColor=000000" alt="12 Engines">
-  <img src="https://img.shields.io/badge/SlopBench%20AUC-0.9905-05E17A?style=flat-square&labelColor=000000" alt="AUC 0.9905">
-  <img src="https://img.shields.io/badge/VRAM-~3.5%20GB%20bf16-FF7A05?style=flat-square&labelColor=000000" alt="3.5 GB VRAM">
+  <img src="https://img.shields.io/badge/engines-7%20calibrated-FACC00?style=flat-square&labelColor=000000" alt="7 Engines">
+  <img src="https://img.shields.io/badge/EN%20AUC-0.9928-05E17A?style=flat-square&labelColor=000000" alt="EN AUC 0.9928">
+  <img src="https://img.shields.io/badge/VI%20AUC-0.9803-05E17A?style=flat-square&labelColor=000000" alt="VI AUC 0.9803">
+  <img src="https://img.shields.io/badge/VRAM-~1.7%20GB%20bf16-FF7A05?style=flat-square&labelColor=000000" alt="1.7 GB VRAM">
   <img src="https://img.shields.io/badge/license-MIT-FFFFFF?style=flat-square&labelColor=000000" alt="MIT License">
 </p>
 
 ---
 
-**Slop-Check 9000** runs completely on your own machine (NVIDIA CUDA GPU or CPU) — no API keys, no cloud uploads, and zero telemetry. Paste text, drop in a `.pdf`/`.docx`/`.txt`/`.md` file, scan a URL, or inspect website builder fingerprints. Twelve independent detectors score the text in real time over SSE, combined by a calibrated logistic ensemble into a single `0–100` score plus **automatic sentence-level AI highlighting** and per-paragraph heatmap.
+**Slop-Check 9000** runs completely on your own machine (NVIDIA CUDA GPU or CPU) — no API keys, no cloud uploads, and zero telemetry. Paste English or Vietnamese text, drop in a `.pdf`/`.docx`/`.txt`/`.md` file, scan a URL, or inspect website builder fingerprints. Seven calibrated detectors score the text in real time over SSE, combined by language-specific logistic ensembles into a single `0–100` score plus **automatic EN/VI sentence-level AI highlighting** and per-paragraph heatmap.
 
 ## Preview
 
@@ -34,18 +35,21 @@
 
 ## Highlights
 
-- **Automatic Sentence & Phrase Highlighting (~100 ms on RTX 4050):**
-  - Batched `Gradient DeBERTa` + `Fakespot` inference over adaptive 3-sentence context windows highlights suspected AI sentences directly inline (`45–55` suspicious, `55–80` likely AI, `80–100` slop) while keeping human sentences clean white.
-  - Underlines exact AI cliché & formulaic phrase spans (`Linguistic Markers` + `Formulaic Patterns`) and shows a live per-sentence breakdown on hover/click — **zero extra models or VRAM**.
-- **High-signal 12-engine English stack (6 ML models + 6 heuristics):**
-  - **4 neural classifiers:** `Gradient DeBERTa` (`DeBERTa-v3-large`), `Desklib DeBERTa`, `SuperAnnotate RoBERTa`, `Fakespot RoBERTa`.
-  - **2 GPT-2 statistical detectors:** `Binoculars` & `Burstiness` sharing a single cached `GPT-2 Medium` + `DistilGPT-2` pair.
-  - **6 fast CPU heuristics:** `Linguistic Markers`, `Structural Analysis`, `Vocabulary Richness`, `Formulaic Patterns`, `Readability Uniformity`, `Sentiment Neutrality`.
-- **Calibrated on SlopBench (5,581 samples, Leave-One-Source-Out CV):**
-  - **Full 12-engine Ensemble:** **`0.9905` AUC** · `96.5%` AI flagged (`>45`) · `92.8%` AI called Likely AI (`>=55`) · `1.6%` Human FP (`>=55`) · **`0 / 87`** Pre-1920 classics FP.
-  - **Quick / Paragraph Heatmap (`Gradient DeBERTa` + `Fakespot` + 2 heuristics):** **`0.9899` AUC** · `93.3%` AI caught (`>=55`) · `1.5%` Human FP · ~`0.07s` per mixed sample on RTX 4050.
-- **Built for 6 GB GPUs (`bfloat16`):**
-  - Automatic `bfloat16` precision on `<10 GB` GPUs, configurable VRAM safety reserve with CPU fallback, serialized CUDA forward lock, live **VRAM HUD**, **Sleep / Wake GPU** (`3.5 GB → 0.17 GB`), and one-click **Tắt server** directly from the browser UI.
+- **Automatic Dual-Language Sentence & Phrase Highlighting (~150–400 ms on RTX 4050):**
+  - **English:** batched `Gradient DeBERTa` + `Vanguard ModernBERT` inference (`0.9907` LOSO AUC) over adaptive 3-sentence context windows highlights suspected AI sentences inline (`45–55` suspicious, `55–80` likely AI, `80–100` slop) while keeping human sentences clean white.
+  - **Vietnamese:** batched `Gradient DeBERTa` + `Multilingual mmBERT ONNX` (`2.1%` short-text Human FP) avoids short-sentence false positives while flagging AI prose and underlining exact Vietnamese AI clichés & formulaic spans (`Trong kỷ nguyên số`, `đóng vai trò then chốt`, `Tóm lại`, etc.).
+- **Lean 7-Engine EN + VI Stack (4 neural models + 3 heuristics, 100% MIT licensed):**
+  - `Gradient DeBERTa` (`ShantanuT01/gradient-ai-text-detector`, DeBERTa-v3-large, GPU `bf16`, preloaded) — EN + VI.
+  - `Vanguard ModernBERT` (`ShantanuT01/vanguard-ai-text-detector`, ModernBERT-large 8K context, GPU `bf16`, preloaded) — EN specialist (auto-skipped on VI).
+  - `Multilingual mmBERT` (`sloptotal/multilingual-fast-ai-detector`, 307M mmBERT-base ONNX INT8, **0 MB VRAM on CPU**, preloaded) — EN + VI + multilingual.
+  - `Tabularis ModernBERT` (`tabularisai/ai-text-detection`, ModernBERT-base 8K context, GPU `bf16`, **lazy-loaded only on Vietnamese scans**) — 0 MB VRAM on English.
+  - **3 instant CPU heuristics:** `Structural Analysis`, `Formulaic Patterns` (EN + VI), `Linguistic Markers` (EN + VI high-precision AI cliché dictionary).
+- **Empirically Calibrated on English & Vietnamese:**
+  - **English (SlopBench 5,581 rows, Leave-One-Source-Out CV):** **`0.9928` AUC** · `98.1%` AI flagged (`>45`) · `97.0%` AI called Likely AI (`>=55`) · `1.7%` Human FP (`>=55`) · **`0.0%`** Pre-1920 classics FP.
+  - **Vietnamese (240 balanced Human / Multi-LLM rows, 5-Fold CV):** **`0.9803` AUC** on 100% markdown-stripped clean prose (`90.8%` AI `>=55`, `4.2%` Human FP) · **`0.9906` AUC** on raw text (`96.7%` AI `>=55`, `3.3%` Human FP).
+- **Ultra-Lean 6 GB GPU Footprint (`bfloat16` + CPU ONNX + Lazy VI):**
+  - Idle VRAM after preloading 3 core models is only **`~1.7 GB / 5.7 GB`** (`>4 GB` free VRAM on RTX 4050!), rising to `~2.3 GB` only after scanning Vietnamese text.
+  - Includes live **VRAM HUD**, **Sleep / Wake GPU** (`2.3 GB → 0.18 GB`, unloading all 3 GPU models), and one-click **Tắt server** directly from the browser UI.
 - **Neo-Brutalism Web UI (Yellow · Light Mode):**
   - Pure CSS + Vanilla JS (~92 KB total, zero Node/Vite build step, 100% offline), live SSE streaming, local SQLite scan history, and paragraph-level heatmap.
 
@@ -71,7 +75,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-For CUDA acceleration, install the matching PyTorch CUDA wheel before/after `requirements.txt`. Models download automatically into `HF_HOME` (~6.8 GB on disk) on first run.
+For CUDA acceleration, install the matching PyTorch CUDA wheel before/after `requirements.txt`. Models download automatically into `HF_HOME` (~4.0 GB on disk) on first run.
 
 ### 2. Run Locally
 
@@ -103,7 +107,7 @@ Interactive Swagger documentation is available at **`http://127.0.0.1:8000/docs`
 
 | Method & Path | Description |
 | :--- | :--- |
-| `POST /api/analyze` | Full 12-engine analysis (`{"text": "..."}` or `{"url": "..."}`) |
+| `POST /api/analyze` | Full 7-engine EN/VI analysis (`{"text": "..."}` or `{"url": "..."}`) |
 | `POST /api/highlight` | Sentence-level AI highlighting + exact AI phrase spans (`{"text": "..."}` or `{"url": "..."}`) |
 | `POST /api/paragraph-score` | Fast per-paragraph heatmap scoring (`{"text": "..."}`) |
 | `POST /api/scan/site` | Detect AI website builder fingerprints (Lovable, v0, Bolt, etc.) |

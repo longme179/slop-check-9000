@@ -146,11 +146,6 @@ UNSUPPORTED_SENTENCES = {
         "kepada mereka tentang keputusan ini, yang diambil dengan sangat cepat "
         "dan tanpa pemberitahuan sebelumnya."
     ),
-    "vi": (
-        "Hội đồng thành phố đã thông qua kế hoạch sau nhiều tháng tranh luận, và "
-        "người dân trong khu vực nói rằng không ai hỏi ý kiến họ về quyết định "
-        "này, một quyết định được đưa ra rất nhanh và không báo trước cho họ."
-    ),
     "sv": (
         "Kommunfullmäktige godkände planen efter flera månaders debatt, och de "
         "boende i området sa att ingen hade frågat dem något om beslutet, som "
@@ -178,6 +173,18 @@ def test_romanian_indonesian_vietnamese_swedish_and_danish_are_unsupported(lang)
     assert language_support(detect_language(UNSUPPORTED_SENTENCES[lang])) == (
         "unsupported"
     )
+
+
+def test_vietnamese_is_detected_and_supported():
+    vi_full = (
+        "Hội đồng thành phố đã thông qua kế hoạch sau nhiều tháng tranh luận, và "
+        "người dân trong khu vực nói rằng không ai hỏi ý kiến họ về quyết định "
+        "này, một quyết định được đưa ra rất nhanh và không báo trước cho họ."
+    )
+    vi_short = "Hà Nội hôm nay trời mưa to, đường phố ngập nặng."
+    assert detect_language(vi_full) == "vi"
+    assert detect_language(vi_short) == "vi"
+    assert language_support("vi") == "supported"
 
 
 # Issue #141: Catalan shares most of its commonest function words (no de la el

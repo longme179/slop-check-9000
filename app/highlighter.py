@@ -1,8 +1,10 @@
-"""Sentence-level & AI-phrase highlighting using already-loaded GPU classifiers.
+"""Sentence-level & AI-phrase highlighting using already-loaded classifiers.
 
-Combines batched Gradient DeBERTa + Fakespot inference over adaptive 3-sentence
-context windows with exact character-offset phrase spans from Linguistic Markers
-and Formulaic Patterns — zero extra models and zero extra VRAM.
+Auto-routes by document language:
+- English/other: batched Gradient DeBERTa + Vanguard ModernBERT (GPU)
+- Vietnamese: batched Gradient DeBERTa (GPU) + Multilingual mmBERT ONNX (CPU, 0% FP on short VI)
+Combined with exact character-offset EN/VI phrase spans from Linguistic Markers
+and Formulaic Patterns.
 """
 
 from __future__ import annotations
@@ -13,15 +15,17 @@ import time
 
 from app.calibration import quick_score
 from app.config import SCORE_CLEAN, SCORE_LIKELY_AI, SCORE_LOW_RISK, SCORE_SUSPICIOUS
-from app.engines.classifier_fakespot import ClassifierFakespotEngine
 from app.engines.classifier_gradient import ClassifierGradientEngine
+from app.engines.classifier_mmbert import ClassifierMmBertEngine
+from app.engines.classifier_vanguard import ClassifierVanguardEngine
 from app.engines.formulaic import (
     AI_CLOSERS,
     AI_OPENERS,
     FILLER_PATTERNS,
     FormulaicEngine,
 )
-from app.engines.linguistic import AI_MARKERS
+from app.engines.linguistic import AI_MARKERS, LinguisticEngine
+from app.language import detect_language
 
 MAX_SENTENCES = 80
 MIN_SENTENCE_WORDS = 5
@@ -47,8 +51,10 @@ _CLOSER_PATTERNS = [re.compile(p, re.IGNORECASE) for p in AI_CLOSERS]
 _FILLER_PATTERNS = [re.compile(p, re.IGNORECASE) for p in FILLER_PATTERNS]
 
 _gradient_engine = ClassifierGradientEngine()
-_fakespot_engine = ClassifierFakespotEngine()
+_vanguard_engine = ClassifierVanguardEngine()
+_mmbert_engine = ClassifierMmBertEngine()
 _formulaic_engine = FormulaicEngine()
+_linguistic_engine = LinguisticEngine()
 
 
 def score_to_band(score: float) -> str:
@@ -261,9 +267,11 @@ def _context_window_text(text: str, sentences: list[dict], idx: int) -> str:
 
 def _highlight_analyze_sync(text: str) -> dict:
     start_time = time.perf_counter()
+    lang = detect_language(text)
     sentences = split_sentences_with_offsets(text)
     if not sentences:
         return {
+            "language": lang,
             "sentences": [],
             "summary": {
                 "total": 0,
@@ -296,8 +304,16 @@ def _highlight_analyze_sync(text: str) -> dict:
         ctx_keys.append(c_txt)
 
     batch_list = list(unique_texts.keys())
+    is_vi = lang == "vi"
     grad_scores = _gradient_engine.analyze_batch(batch_list) if batch_list else []
-    fake_scores = _fakespot_engine.analyze_batch(batch_list) if batch_list else []
+    if is_vi:
+        second_scores = _mmbert_engine.analyze_batch(batch_list) if batch_list else []
+        second_engine_key = "classifier_mmbert"
+        second_signal_key = "mmbert"
+    else:
+        second_scores = _vanguard_engine.analyze_batch(batch_list) if batch_list else []
+        second_engine_key = "classifier_vanguard"
+        second_signal_key = "vanguard"
 
     results: list[dict] = []
     scored_count = 0
@@ -337,17 +353,19 @@ def _highlight_analyze_sync(text: str) -> dict:
         # longer sentences lean on the sentence itself.
         alpha = min(max((s["word_count"] - 6) / 24.0, 0.25), 0.70)
         g_prob = alpha * grad_scores[s_idx] + (1.0 - alpha) * grad_scores[c_idx]
-        f_prob = alpha * fake_scores[s_idx] + (1.0 - alpha) * fake_scores[c_idx]
+        s2_prob = alpha * second_scores[s_idx] + (1.0 - alpha) * second_scores[c_idx]
         form_score = _formulaic_engine.analyze(ctx_text).score
+        ling_score = _linguistic_engine.analyze(ctx_text).score if is_vi else 0.0
 
         cal_score, _ = quick_score(
             {
                 "classifier_gradient": g_prob,
-                "classifier_fakespot": f_prob,
+                second_engine_key: s2_prob,
                 "formulaic": form_score,
-                "linguistic": 0.0,
+                "linguistic": ling_score,
             },
             ctx_text,
+            lang=lang,
         )
         band = score_to_band(cal_score)
         scored_count += 1
@@ -363,7 +381,7 @@ def _highlight_analyze_sync(text: str) -> dict:
                 "band": band,
                 "signals": {
                     "gradient": round(g_prob * 100, 1),
-                    "fakespot": round(f_prob * 100, 1),
+                    second_signal_key: round(s2_prob * 100, 1),
                 },
                 "markers": sent_markers,
             }
@@ -371,6 +389,7 @@ def _highlight_analyze_sync(text: str) -> dict:
 
     elapsed_ms = round((time.perf_counter() - start_time) * 1000, 1)
     return {
+        "language": lang,
         "sentences": results,
         "summary": {
             "total": len(results),

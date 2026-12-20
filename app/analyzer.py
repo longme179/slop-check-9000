@@ -40,25 +40,20 @@ from app.database import (
 )
 from app.engine_status import mark_failed, mark_loaded
 from app.engines.base import fast_windows
-from app.engines.binoculars import BinocularsEngine
-from app.engines.burstiness import BurstinessEngine
-from app.engines.classifier_desklib import ClassifierDesklibEngine
-from app.engines.classifier_fakespot import ClassifierFakespotEngine
 from app.engines.classifier_gradient import ClassifierGradientEngine
+from app.engines.classifier_mmbert import ClassifierMmBertEngine
 from app.engines.classifier_sloptotal_fast import (
     ClassifierSlopTotalFastEngine,
     is_fast_onnx_available,
     mark_fast_onnx_failed,
     mark_fast_onnx_ok,
 )
-from app.engines.classifier_superannotate import ClassifierSuperAnnotateEngine
+from app.engines.classifier_tabularis import ClassifierTabularisEngine
+from app.engines.classifier_vanguard import ClassifierVanguardEngine
 from app.engines.formulaic import FormulaicEngine
 from app.engines.linguistic import LinguisticEngine
-from app.engines.readability import ReadabilityEngine
-from app.engines.sentiment import SentimentEngine
 from app.engines.structural import StructuralEngine
-from app.engines.vocabulary import VocabularyEngine
-from app.language import count_words
+from app.language import count_words, detect_language
 from app.schemas import (
     AnalysisReport,
     EngineResult,
@@ -100,74 +95,64 @@ _pending_lock = asyncio.Lock()
 # --- Shared engine instances (deduplicated across snippet/quick/full lists) ---
 _fast_onnx_engine = ClassifierSlopTotalFastEngine()
 _gradient_engine = ClassifierGradientEngine()
-_desklib_engine = ClassifierDesklibEngine()
-_superannotate_engine = ClassifierSuperAnnotateEngine()
-_fakespot_engine = ClassifierFakespotEngine()
+_vanguard_engine = ClassifierVanguardEngine()
+_mmbert_engine = ClassifierMmBertEngine()
+_tabularis_engine = ClassifierTabularisEngine()
 _linguistic_engine = LinguisticEngine()
 _formulaic_engine = FormulaicEngine()
 _structural_engine = StructuralEngine()
-_vocabulary_engine = VocabularyEngine()
-_readability_engine = ReadabilityEngine()
-_sentiment_engine = SentimentEngine()
 
 # Instant (<1ms) heuristic engines paired with SlopTotal Multilingual Fast in fast ONNX reports
 _FAST_INSTANT_ENGINES = [
     ("linguistic", _linguistic_engine),
     ("formulaic", _formulaic_engine),
     ("structural", _structural_engine),
-    ("vocabulary", _vocabulary_engine),
-    ("readability", _readability_engine),
-    ("sentiment", _sentiment_engine),
 ]
 
-# Snippet engines — fast high-signal classifier
+# Snippet engines — fast multilingual CPU ONNX classifier (0 VRAM)
 _snippet_engines = [
-    ("classifier_fakespot", _fakespot_engine),
+    ("classifier_mmbert", _mmbert_engine),
 ]
 
 # Quick engines — used by /api/quick-score and /api/paragraph-score (Heatmap)
 _quick_engines = [
     ("classifier_gradient", _gradient_engine),
-    ("classifier_fakespot", _fakespot_engine),
+    ("classifier_vanguard", _vanguard_engine),
+    ("linguistic", _linguistic_engine),
+    ("formulaic", _formulaic_engine),
+]
+_quick_engines_vi = [
+    ("classifier_gradient", _gradient_engine),
+    ("classifier_mmbert", _mmbert_engine),
     ("linguistic", _linguistic_engine),
     ("formulaic", _formulaic_engine),
 ]
 
-# High-signal English core roster (12 engines)
+# High-signal lean EN + VI roster (7 engines, 4 neural models: ~1.6-2.0 GB VRAM)
 _engines = [
-    # Tier A — Large modern neural classifiers
+    # Tier A — Core neural classifiers
     ("classifier_gradient", _gradient_engine),
-    ("classifier_desklib", _desklib_engine),
-    ("classifier_superannotate", _superannotate_engine),
-    # Tier B — Fast neural classifier
-    ("classifier_fakespot", _fakespot_engine),
-    # Tier C — GPT-2 statistical methods (weighted in English ensemble)
-    ("binoculars", BinocularsEngine()),
-    ("burstiness", BurstinessEngine()),
-    # Tier D — Instant linguistic heuristics
-    ("linguistic", _linguistic_engine),
+    ("classifier_vanguard", _vanguard_engine),
+    ("classifier_mmbert", _mmbert_engine),
+    # Tier B — Lazy Vietnamese GPU classifier (0 VRAM on English)
+    ("classifier_tabularis", _tabularis_engine),
+    # Tier C — Instant linguistic & structural heuristics (0 VRAM)
     ("structural", _structural_engine),
-    ("vocabulary", _vocabulary_engine),
     ("formulaic", _formulaic_engine),
-    ("readability", _readability_engine),
-    ("sentiment", _sentiment_engine),
+    ("linguistic", _linguistic_engine),
 ]
 
 # Regex and counting engines: they finish in milliseconds, so they go first and
 # the report shows activity at once instead of waiting behind the models.
-_CHEAP_ENGINES = frozenset(
-    {"linguistic", "structural", "vocabulary", "formulaic", "readability", "sentiment"}
-)
+_CHEAP_ENGINES = frozenset({"linguistic", "structural", "formulaic"})
 
 
 # Rough relative cost of the model engines, slowest first within a tier.
 _ENGINE_COST = {
     "classifier_gradient": 5,
-    "classifier_desklib": 5,
-    "classifier_superannotate": 4,
-    "binoculars": 3,
-    "burstiness": 2,
-    "classifier_fakespot": 2,
+    "classifier_vanguard": 4,
+    "classifier_tabularis": 3,
+    "classifier_mmbert": 2,
 }
 
 
@@ -660,7 +645,7 @@ async def _finish_analysis(report_id: str) -> None:
         _result_counts.pop(report_id, None)
         _scoring_left.pop(report_id, None)
         _fast_reports.discard(report_id)
-        text = _texts.pop(report_id, None)
+        _texts.pop(report_id, None)
         done = _done_events.pop(report_id, None)
 
     async with _inflight_full_lock:
@@ -671,15 +656,6 @@ async def _finish_analysis(report_id: str) -> None:
         log.info(f"Analysis {report_id} complete")
     except Exception as e:
         log.error(f"Failed to mark report complete: {e}")
-
-    # Only this text's passes: other analyses may still need theirs.
-    if text is not None:
-        try:
-            from app.engines.gpt2_cache import clear_caches
-
-            clear_caches(text)
-        except Exception:
-            pass
 
     if done is not None:
         done.set()
@@ -1002,9 +978,10 @@ async def _quick_analyze_text_inner(text: str) -> dict:
         except Exception as e:
             log.warning(f"Quick fast-mode checks failed: {type(e).__name__}: {e}")
 
-    # Run all 4 quick engines in parallel
+    # Run language-matched quick engines in parallel (EN: Gradient+Vanguard, VI: Gradient+Tabularis)
+    active_quick = _quick_engines_vi if detect_language(text) == "vi" else _quick_engines
     futures = []
-    for key, engine in _quick_engines:
+    for key, engine in active_quick:
         futures.append(
             (key, loop.run_in_executor(_snippet_executor, _run_engine, engine, text))
         )
@@ -1196,12 +1173,9 @@ async def quick_analyze_batch(texts: list[tuple[str, str]]) -> list[dict]:
 
 # Heuristic engines for page structural analysis (pure regex, <5ms)
 _heuristic_engines = [
-    ("linguistic", _linguistic_engine, 0.20),
-    ("formulaic", _formulaic_engine, 0.25),
-    ("structural", _structural_engine, 0.30),
-    ("sentiment", _sentiment_engine, 0.10),
-    ("vocabulary", _vocabulary_engine, 0.10),
-    ("readability", _readability_engine, 0.05),
+    ("linguistic", _linguistic_engine, 0.30),
+    ("formulaic", _formulaic_engine, 0.35),
+    ("structural", _structural_engine, 0.35),
 ]
 
 
@@ -1342,86 +1316,6 @@ def analyze_page_structure(
     }
 
 
-def compute_gpt2_signals(text: str) -> dict | None:
-    """Extract GPT-2 perplexity signals for URL scan blending.
-
-    Returns burstiness CV, overall perplexity, and GLTR-style token rank
-    percentages — or None if text is too short / model fails.
-    """
-    import math
-    import re
-    import statistics
-
-    import torch
-
-    try:
-        from app.engines.gpt2_cache import get_gpt2_outputs
-
-        outputs = get_gpt2_outputs(text)
-    except Exception as e:
-        log.warning(f"GPT-2 signals failed: {e}")
-        return None
-
-    if outputs["logits"] is None or outputs["n_tokens"] < 10:
-        return None
-
-    logits = outputs["logits"]
-    input_ids = outputs["input_ids"]
-    n_tokens = outputs["n_tokens"]
-    perplexity = math.exp(outputs["loss"]) if outputs["loss"] is not None else None
-
-    # --- GLTR-style token rank percentages ---
-    pred_logits = logits[0, :-1]
-    actual_tokens = input_ids[0, 1:]
-    actual_logit_vals = pred_logits.gather(1, actual_tokens.unsqueeze(1))
-    ranks = (pred_logits > actual_logit_vals).sum(dim=-1)
-
-    top10_pct = (ranks < 10).sum().item() / n_tokens
-    top100_pct = (ranks < 100).sum().item() / n_tokens
-
-    # --- Burstiness: per-sentence perplexity CV ---
-    log_probs = torch.log_softmax(logits[0, :-1], dim=-1)
-    token_losses = -log_probs.gather(1, actual_tokens.unsqueeze(1)).squeeze()
-
-    sentences = re.split(r"(?<=[.!?])\s+", text)
-    sentences = [s.strip() for s in sentences if len(s.strip().split()) >= 5]
-
-    burstiness_cv = None
-    if len(sentences) >= 4:
-        from app.engines.gpt2_cache import _load_gpt2_model
-
-        _, tokenizer = _load_gpt2_model()
-
-        sentence_pps = []
-        token_offset = 0
-        full_token_count = token_losses.size(0)
-
-        for sent in sentences:
-            sent_tokens = tokenizer.encode(sent, add_special_tokens=False)
-            sent_len = len(sent_tokens)
-            if token_offset + sent_len > full_token_count:
-                sent_len = full_token_count - token_offset
-            if sent_len >= 4:
-                sent_losses = token_losses[token_offset : token_offset + sent_len]
-                mean_loss = sent_losses.mean().item()
-                sentence_pps.append(math.exp(mean_loss))
-            token_offset += sent_len
-            if token_offset >= full_token_count:
-                break
-
-        if len(sentence_pps) >= 4:
-            mean_pp = statistics.mean(sentence_pps)
-            if mean_pp > 0:
-                burstiness_cv = statistics.stdev(sentence_pps) / mean_pp
-
-    return {
-        "burstiness_cv": round(burstiness_cv, 4) if burstiness_cv is not None else None,
-        "perplexity": round(perplexity, 2) if perplexity is not None else None,
-        "top10_pct": round(top10_pct, 4),
-        "top100_pct": round(top100_pct, 4),
-    }
-
-
 def _blend_fakespot_structural(
     fakespot_score: float,
     structural: dict,
@@ -1547,11 +1441,7 @@ def _compute_fakespot_score(fakespot: float, text_len: int) -> tuple[float, str,
 
 
 async def scan_snippet(text: str) -> dict:
-    """
-    Fast analysis using Fakespot — the sole ML engine with discriminative power.
-    Optimized for short snippets (~150 chars) from search results.
-    Single engine, ~113ms latency.
-    """
+    """Fast analysis using Multilingual mmBERT ONNX (CPU, 0 VRAM)."""
     import time
 
     start_time = time.perf_counter()
@@ -1560,14 +1450,14 @@ async def scan_snippet(text: str) -> dict:
 
     try:
         result = await loop.run_in_executor(
-            _snippet_executor, _run_engine, _fakespot_engine, text
+            _snippet_executor, _run_engine, _mmbert_engine, text
         )
-        fakespot_raw = result.score
+        raw_prob = result.score
     except Exception as e:
-        log.warning(f"Fakespot engine failed: {e}")
-        fakespot_raw = 0.5
+        log.warning(f"mmBERT snippet engine failed: {e}")
+        raw_prob = 0.5
 
-    score, indicator, confidence = _compute_fakespot_score(fakespot_raw, len(text))
+    score, indicator, confidence = _compute_fakespot_score(raw_prob, len(text))
 
     elapsed_ms = (time.perf_counter() - start_time) * 1000
     return {
@@ -1615,17 +1505,17 @@ async def _scan_snippets_batch_inner(snippets: list[dict]) -> dict:
     total_chars = sum(char_counts)
     fakespot_ms = 0.0
 
-    # Run Fakespot only — single batched forward pass (~113ms for 5 texts)
+    # Run Multilingual mmBERT ONNX (CPU, 0 VRAM)
     if texts:
         loop = asyncio.get_event_loop()
         fakespot_fut = loop.run_in_executor(
-            _snippet_executor, _run_engine_batch_timed, _fakespot_engine, texts
+            _snippet_executor, _run_engine_batch_timed, _mmbert_engine, texts
         )
 
         try:
             fakespot_scores, fakespot_ms = await fakespot_fut
         except Exception as e:
-            log.error(f"Fakespot batch failure: {e}")
+            log.error(f"mmBERT batch failure: {e}")
             fakespot_scores = [0.5] * len(texts)
     else:
         fakespot_scores = []

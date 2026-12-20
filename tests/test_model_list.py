@@ -4,8 +4,6 @@ import importlib.util
 import re
 from pathlib import Path
 
-from app.config import GPT2_MODEL
-
 
 def test_model_update_inventory_covers_engine_models() -> None:
     root = Path(__file__).resolve().parents[1]
@@ -18,9 +16,6 @@ def test_model_update_inventory_covers_engine_models() -> None:
         for source in engines.glob("*.py")
         for model in pattern.findall(source.read_text(encoding="utf-8"))
     }
-    model_ids.add(GPT2_MODEL)
-    gpt2_cache = (engines / "gpt2_cache.py").read_text(encoding="utf-8")
-    model_ids.update(re.findall(r"""["'](distilgpt2)["']""", gpt2_cache))
 
     spec = importlib.util.spec_from_file_location(
         "check_model_updates", root / "scripts" / "check_model_updates.py"
@@ -50,7 +45,12 @@ def test_every_model_is_pinned_to_a_commit() -> None:
             assert "revision=" in call, (
                 f"{source.name}: from_pretrained without revision="
             )
-    assert calls >= 12
+        for call in re.findall(r"snapshot_download\((.*?)\)", text, re.DOTALL):
+            calls += 1
+            assert "revision=" in call, (
+                f"{source.name}: snapshot_download without revision="
+            )
+    assert calls >= 7
 
 
 def _check_module():
@@ -68,7 +68,7 @@ def test_model_update_check_writes_an_issue_only_for_newer_commits(
 ) -> None:
     """Dry run of the weekly workflow: no network, one model moved upstream."""
     module = _check_module()
-    moved = "desklib/ai-text-detector-v1.01"
+    moved = "ShantanuT01/vanguard-ai-text-detector"
     newer = "f" * 40
 
     def fake_remote(model, timeout=30.0):
