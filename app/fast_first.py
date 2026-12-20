@@ -76,9 +76,16 @@ FAST_KEY = "classifier_sloptotal_fast"
 
 # The largest GPU models of a full analysis: never run without being asked for.
 LARGE_ENGINES = frozenset(
-    {"classifier_gradient", "classifier_vanguard", "classifier_tabularis"}
+    {
+        "classifier_voi",
+        "classifier_gradient",
+        "classifier_vanguard",
+        "classifier_tabularis",
+    }
 )
-GPT2_ENGINES: frozenset[str] = frozenset()
+GPT2_ENGINES: frozenset[str] = frozenset(
+    {"modern_binoculars", "fast_detectgpt", "lastde"}
+)
 TINY_ENGINES: frozenset[str] = frozenset({"classifier_mmbert"})
 
 # The tag of a fast-first report whose full analysis has run. Kept apart from

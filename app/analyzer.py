@@ -50,8 +50,12 @@ from app.engines.classifier_sloptotal_fast import (
 )
 from app.engines.classifier_tabularis import ClassifierTabularisEngine
 from app.engines.classifier_vanguard import ClassifierVanguardEngine
+from app.engines.classifier_voi import ClassifierVoiEngine
+from app.engines.fast_detectgpt import FastDetectGPTEngine
 from app.engines.formulaic import FormulaicEngine
+from app.engines.lastde import LastdeEngine
 from app.engines.linguistic import LinguisticEngine
+from app.engines.modern_binoculars import ModernBinocularsEngine
 from app.engines.structural import StructuralEngine
 from app.language import count_words, detect_language
 from app.schemas import (
@@ -94,10 +98,14 @@ _pending_lock = asyncio.Lock()
 
 # --- Shared engine instances (deduplicated across snippet/quick/full lists) ---
 _fast_onnx_engine = ClassifierSlopTotalFastEngine()
+_voi_engine = ClassifierVoiEngine()
 _gradient_engine = ClassifierGradientEngine()
 _vanguard_engine = ClassifierVanguardEngine()
 _mmbert_engine = ClassifierMmBertEngine()
 _tabularis_engine = ClassifierTabularisEngine()
+_modern_binoculars_engine = ModernBinocularsEngine()
+_fast_detectgpt_engine = FastDetectGPTEngine()
+_lastde_engine = LastdeEngine()
 _linguistic_engine = LinguisticEngine()
 _formulaic_engine = FormulaicEngine()
 _structural_engine = StructuralEngine()
@@ -116,6 +124,7 @@ _snippet_engines = [
 
 # Quick engines — used by /api/quick-score and /api/paragraph-score (Heatmap)
 _quick_engines = [
+    ("classifier_voi", _voi_engine),
     ("classifier_gradient", _gradient_engine),
     ("classifier_vanguard", _vanguard_engine),
     ("linguistic", _linguistic_engine),
@@ -128,15 +137,20 @@ _quick_engines_vi = [
     ("formulaic", _formulaic_engine),
 ]
 
-# High-signal lean EN + VI roster (7 engines, 4 neural models: ~1.6-2.0 GB VRAM)
+# High-diversity EN + VI powerhouse roster (11 engines across 4 paradigms)
 _engines = [
-    # Tier A — Core neural classifiers
+    # Tier A — Core neural classifiers (UltraBERT + DeBERTa + ModernBERT + mmBERT ONNX)
+    ("classifier_voi", _voi_engine),
     ("classifier_gradient", _gradient_engine),
     ("classifier_vanguard", _vanguard_engine),
     ("classifier_mmbert", _mmbert_engine),
     # Tier B — Lazy Vietnamese GPU classifier (0 VRAM on English)
     ("classifier_tabularis", _tabularis_engine),
-    # Tier C — Instant linguistic & structural heuristics (0 VRAM)
+    # Tier C — Modern Zero-Shot Causal-LM statistical cluster (shared Qwen2.5-0.5B pass, EN + VI)
+    ("modern_binoculars", _modern_binoculars_engine),
+    ("fast_detectgpt", _fast_detectgpt_engine),
+    ("lastde", _lastde_engine),
+    # Tier D — Instant linguistic & structural heuristics (0 VRAM)
     ("structural", _structural_engine),
     ("formulaic", _formulaic_engine),
     ("linguistic", _linguistic_engine),
@@ -151,6 +165,10 @@ _CHEAP_ENGINES = frozenset({"linguistic", "structural", "formulaic"})
 _ENGINE_COST = {
     "classifier_gradient": 5,
     "classifier_vanguard": 4,
+    "classifier_voi": 4,
+    "modern_binoculars": 3,
+    "fast_detectgpt": 3,
+    "lastde": 3,
     "classifier_tabularis": 3,
     "classifier_mmbert": 2,
 }

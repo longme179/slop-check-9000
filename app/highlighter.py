@@ -1,7 +1,7 @@
 """Sentence-level & AI-phrase highlighting using already-loaded classifiers.
 
 Auto-routes by document language:
-- English/other: batched Gradient DeBERTa + Vanguard ModernBERT (GPU)
+- English/other: batched Gradient DeBERTa + Voi UltraBERT-380M (GPU, 0.998 AUC / 0.962 short 50w)
 - Vietnamese: batched Gradient DeBERTa (GPU) + Multilingual mmBERT ONNX (CPU, 0% FP on short VI)
 Combined with exact character-offset EN/VI phrase spans from Linguistic Markers
 and Formulaic Patterns.
@@ -18,6 +18,7 @@ from app.config import SCORE_CLEAN, SCORE_LIKELY_AI, SCORE_LOW_RISK, SCORE_SUSPI
 from app.engines.classifier_gradient import ClassifierGradientEngine
 from app.engines.classifier_mmbert import ClassifierMmBertEngine
 from app.engines.classifier_vanguard import ClassifierVanguardEngine
+from app.engines.classifier_voi import ClassifierVoiEngine
 from app.engines.formulaic import (
     AI_CLOSERS,
     AI_OPENERS,
@@ -51,6 +52,7 @@ _CLOSER_PATTERNS = [re.compile(p, re.IGNORECASE) for p in AI_CLOSERS]
 _FILLER_PATTERNS = [re.compile(p, re.IGNORECASE) for p in FILLER_PATTERNS]
 
 _gradient_engine = ClassifierGradientEngine()
+_voi_engine = ClassifierVoiEngine()
 _vanguard_engine = ClassifierVanguardEngine()
 _mmbert_engine = ClassifierMmBertEngine()
 _formulaic_engine = FormulaicEngine()
@@ -306,14 +308,16 @@ def _highlight_analyze_sync(text: str) -> dict:
     batch_list = list(unique_texts.keys())
     is_vi = lang == "vi"
     grad_scores = _gradient_engine.analyze_batch(batch_list) if batch_list else []
+    vang_scores: list[float] = []
     if is_vi:
         second_scores = _mmbert_engine.analyze_batch(batch_list) if batch_list else []
         second_engine_key = "classifier_mmbert"
         second_signal_key = "mmbert"
     else:
-        second_scores = _vanguard_engine.analyze_batch(batch_list) if batch_list else []
-        second_engine_key = "classifier_vanguard"
-        second_signal_key = "vanguard"
+        second_scores = _voi_engine.analyze_batch(batch_list) if batch_list else []
+        vang_scores = _vanguard_engine.analyze_batch(batch_list) if batch_list else []
+        second_engine_key = "classifier_voi"
+        second_signal_key = "voi"
 
     results: list[dict] = []
     scored_count = 0
@@ -357,16 +361,22 @@ def _highlight_analyze_sync(text: str) -> dict:
         form_score = _formulaic_engine.analyze(ctx_text).score
         ling_score = _linguistic_engine.analyze(ctx_text).score if is_vi else 0.0
 
-        cal_score, _ = quick_score(
-            {
-                "classifier_gradient": g_prob,
-                second_engine_key: s2_prob,
-                "formulaic": form_score,
-                "linguistic": ling_score,
-            },
-            ctx_text,
-            lang=lang,
-        )
+        q_inputs = {
+            "classifier_gradient": g_prob,
+            second_engine_key: s2_prob,
+            "formulaic": form_score,
+            "linguistic": ling_score,
+        }
+        sig_out = {
+            "gradient": round(g_prob * 100, 1),
+            second_signal_key: round(s2_prob * 100, 1),
+        }
+        if not is_vi and vang_scores:
+            v_prob = alpha * vang_scores[s_idx] + (1.0 - alpha) * vang_scores[c_idx]
+            q_inputs["classifier_vanguard"] = v_prob
+            sig_out["vanguard"] = round(v_prob * 100, 1)
+
+        cal_score, _ = quick_score(q_inputs, ctx_text, lang=lang)
         band = score_to_band(cal_score)
         scored_count += 1
         if cal_score > SCORE_SUSPICIOUS:
@@ -379,10 +389,7 @@ def _highlight_analyze_sync(text: str) -> dict:
                 **s,
                 "score": cal_score,
                 "band": band,
-                "signals": {
-                    "gradient": round(g_prob * 100, 1),
-                    second_signal_key: round(s2_prob * 100, 1),
-                },
+                "signals": sig_out,
                 "markers": sent_markers,
             }
         )

@@ -146,14 +146,15 @@ def test_vietnamese_and_english_language_only_engines_are_isolated():
     vi_high, _, _ = calibrated_score({**base, "classifier_tabularis": 0.99}, vi_text)
     assert vi_lang == "vi" and vi_high > vi_low
 
-    # Vanguard does not move Vietnamese scores, but moves English scores.
-    vi_v_low, _, _ = calibrated_score({**base, "classifier_vanguard": 0.01}, vi_text)
-    vi_v_high, _, _ = calibrated_score({**base, "classifier_vanguard": 0.99}, vi_text)
-    assert vi_v_low == vi_v_high
+    # Vanguard and Voi do not move Vietnamese scores, but move English scores.
+    for en_key in ("classifier_vanguard", "classifier_voi"):
+        vi_e_low, _, _ = calibrated_score({**base, en_key: 0.01}, vi_text)
+        vi_e_high, _, _ = calibrated_score({**base, en_key: 0.99}, vi_text)
+        assert vi_e_low == vi_e_high
 
-    en_v_low, _, _ = calibrated_score({**base, "classifier_vanguard": 0.01}, AI_TEXT)
-    en_v_high, _, _ = calibrated_score({**base, "classifier_vanguard": 0.99}, AI_TEXT)
-    assert en_v_high > en_v_low
+        en_e_low, _, _ = calibrated_score({**base, en_key: 0.01}, AI_TEXT)
+        en_e_high, _, _ = calibrated_score({**base, en_key: 0.99}, AI_TEXT)
+        assert en_e_high > en_e_low
 
 
 def test_vietnamese_is_supported():

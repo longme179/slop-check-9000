@@ -245,7 +245,7 @@ import threading as _threading
 
 _preload_active = False
 _preload_done = 0
-_preload_total = 3
+_preload_total = 6
 _preload_cancel = _threading.Event()
 
 
@@ -310,12 +310,19 @@ def _preload_models():
     def _preload():
         global _preload_active, _preload_done, _preload_total
         try:
-            # Preload the 3 core models (~1.6 GB VRAM + 0 MB VRAM ONNX CPU).
+            # Preload the 6 core loaders (~4.3 GB GPU VRAM + 0 MB VRAM ONNX CPU).
             # Tabularis ModernBERT stays lazy and only loads when Vietnamese text is scanned.
             loaders = [
+                ("Voi UltraBERT-380M", "app.engines.classifier_voi", "_load_model"),
                 ("Gradient DeBERTa", "app.engines.classifier_gradient", "_load_model"),
                 ("Vanguard ModernBERT", "app.engines.classifier_vanguard", "_load_model"),
                 ("Multilingual mmBERT", "app.engines.classifier_mmbert", "_load_model"),
+                ("Qwen2.5-0.5B Observer", "app.engines.slm_cache", "_load_obs_model"),
+                (
+                    "Qwen2.5-0.5B-Instruct Performer",
+                    "app.engines.slm_cache",
+                    "_load_perf_model",
+                ),
             ]
             _preload_total = len(loaders)
 
@@ -325,7 +332,11 @@ def _preload_models():
                 if _preload_cancel.is_set():
                     log.info("Model preloading cancelled")
                     break
-                status_key = module_path.rsplit(".", 1)[1]
+                status_key = (
+                    f"{module_path.rsplit('.', 1)[1]}:{func_name}"
+                    if module_path.endswith("slm_cache")
+                    else module_path.rsplit(".", 1)[1]
+                )
                 try:
                     mod = importlib.import_module(module_path)
                     getattr(mod, func_name)()

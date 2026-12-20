@@ -124,7 +124,13 @@
             } else {
                 inspGrad.hidden = true;
             }
-            if (sent.signals && typeof sent.signals.vanguard === "number") {
+            if (sent.signals && typeof sent.signals.voi === "number") {
+                var extraV = typeof sent.signals.vanguard === "number"
+                    ? " · Vanguard: " + sent.signals.vanguard.toFixed(1) + "%"
+                    : "";
+                inspSecond.textContent = "Voi: " + sent.signals.voi.toFixed(1) + "%" + extraV;
+                inspSecond.hidden = false;
+            } else if (sent.signals && typeof sent.signals.vanguard === "number") {
                 inspSecond.textContent = "Vanguard: " + sent.signals.vanguard.toFixed(1) + "%";
                 inspSecond.hidden = false;
             } else if (sent.signals && typeof sent.signals.mmbert === "number") {

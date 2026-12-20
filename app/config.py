@@ -37,10 +37,13 @@ DIRECT_DAILY_LIMIT = int(os.getenv("SLOPTOTAL_DIRECT_DAILY_LIMIT", "0"))
 # SHA here and re-run the SlopBench corpora (tests/eval/slopbench/README.md);
 # scripts/check_model_updates.py reports pins that upstream has moved past.
 MODEL_REVISIONS = {
+    "VoightKampffLabs/voi-slop-detect-380M": "a109d591b8b62541f362d873765900380b2bd0ea",
     "ShantanuT01/gradient-ai-text-detector": "c2e8b6df87f8a211cbffb713fa9873a0c3a9713f",
     "ShantanuT01/vanguard-ai-text-detector": "823061be63b90f2b42f64ac1e1f82772e872533b",
     "tabularisai/ai-text-detection": "4bf4a146a66df346e5b54e4b5ebda3fee1a19a86",
     "sloptotal/multilingual-fast-ai-detector": "c097a4ca9f515ab6df517685765437ba5d97e03e",
+    "Qwen/Qwen2.5-0.5B": "060db6499f32faf8b98477b0a26969ef7d8b9987",
+    "Qwen/Qwen2.5-0.5B-Instruct": "7ae557604adf67be50417f59c2c2f167def9a775",
 }
 
 # Opt-in fast ONNX path for web fast=True scans and /api/quick-score.

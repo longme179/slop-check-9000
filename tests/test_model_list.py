@@ -50,7 +50,7 @@ def test_every_model_is_pinned_to_a_commit() -> None:
             assert "revision=" in call, (
                 f"{source.name}: snapshot_download without revision="
             )
-    assert calls >= 7
+    assert calls >= 11
 
 
 def _check_module():

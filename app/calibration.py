@@ -32,6 +32,7 @@ CONFIDENT = (15.0, 80.0)
 # ignored (counted as 0.5, which adds nothing), so they never move the score of
 # a text they were not run on and the report never waits for them.
 LANGUAGE_ONLY: dict[str, str] = {
+    "classifier_voi": "en",
     "classifier_vanguard": "en",
     "classifier_tabularis": "vi",
 }
