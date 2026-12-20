@@ -1,14 +1,8 @@
-"""Daily quota for API calls made outside the site and the browser extension.
+"""Optional daily quota for direct API calls outside first-party origins.
 
-The hosted instance is meant to be used through sloptotal.com and the extension.
-Scripts that call the API directly share the same queue as those users, so each
-client IP gets a small daily allowance there, enough to try the API, and anyone
-who needs more can run their own instance.
-
-Off by default (`SLOPTOTAL_DIRECT_DAILY_LIMIT=0`), so self-hosted instances are
-not affected. A request counts as first party when its Origin header matches
-FIRST_PARTY_ORIGINS. That header is easy to forge, so this is a quota for honest
-scripts, not a security boundary.
+Off by default (`SLOPTOTAL_DIRECT_DAILY_LIMIT=0`), so local/self-hosted
+instances are not affected. A request counts as first party when its Origin
+header matches FIRST_PARTY_ORIGINS.
 """
 
 import ipaddress
@@ -25,8 +19,8 @@ from app.config import DIRECT_DAILY_LIMIT, FIRST_PARTY_ORIGINS
 _COUNTED = re.compile(r"^/(analyze$|api/(?!report/)(?!queue/))")
 
 _MESSAGE = (
-    "Daily limit for direct API use reached. Use https://sloptotal.com, or run "
-    "your own instance for unlimited use: https://github.com/pablocaeg/sloptotal"
+    "Daily limit for direct API use reached. Run your own local instance for "
+    "unlimited use: https://github.com/longme179/slop-check-9000"
 )
 
 

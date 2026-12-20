@@ -127,7 +127,7 @@ async def _check_public_url(url: str) -> None:
 async def _fetch(url: str) -> httpx.Response:
     """GET a public URL, re-checking every redirect hop against the guard."""
     headers = {
-        "User-Agent": "Mozilla/5.0 (compatible; SlopTotal/1.0; +https://sloptotal.com)"
+        "User-Agent": "Mozilla/5.0 (compatible; SlopCheck9000/1.0; +https://github.com/longme179/slop-check-9000)"
     }
 
     async def guard(request: httpx.Request) -> None:

@@ -11,7 +11,7 @@ class LastdeEngine(BaseEngine):
 
     @property
     def description(self) -> str:
-        return "Phân tích chuỗi thời gian xác suất token (ICLR 2025) dùng chung pass Qwen2.5-0.5B (+0 MB VRAM, 0% Classics FP)"
+        return "Token log-probability time-series analysis (ICLR 2025) on the shared Qwen2.5-0.5B pass (+0 MB VRAM, 0% Classics FP)"
 
     @property
     def code(self) -> str:

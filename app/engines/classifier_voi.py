@@ -94,7 +94,7 @@ class ClassifierVoiEngine(BaseEngine):
 
     @property
     def description(self) -> str:
-        return "UltraBERT-380M (Apache-2.0) ước lượng tỷ lệ AI-edit trên LLM 2026 — 0.998 EN AUC, 0.967 câu ngắn"
+        return "UltraBERT-380M (Apache-2.0) AI-edit fraction regressor trained on 2026 LLMs — 0.998 EN AUC, 0.967 50-word AUC"
 
     @property
     def code(self) -> str:
@@ -118,7 +118,7 @@ class ClassifierVoiEngine(BaseEngine):
                 engine_name=self.name,
                 score=0.0,
                 verdict=score_to_engine_verdict(0.0),
-                details="Not run: Voi UltraBERT-380M chuyên cho tiếng Anh (bỏ qua trên văn bản tiếng Việt)",
+                details="Not run: Voi UltraBERT-380M is English-only (skipped on Vietnamese text)",
                 description=self.description,
             )
 

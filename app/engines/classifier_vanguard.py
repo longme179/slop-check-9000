@@ -111,7 +111,7 @@ class ClassifierVanguardEngine(BaseEngine):
                 engine_name=self.name,
                 score=0.0,
                 verdict=score_to_engine_verdict(0.0),
-                details="Not run: Vanguard ModernBERT chuyên cho tiếng Anh (bỏ qua trên văn bản tiếng Việt)",
+                details="Not run: Vanguard ModernBERT is English-only (skipped on Vietnamese text)",
                 description=self.description,
             )
 

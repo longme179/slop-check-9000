@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
-# SlopTotal — One-command local server launcher
+# Slop-Check 9000 — One-command local server launcher
 # Usage: ./scripts/start.sh
 #
 # The server auto-detects your hardware (CPU cores, RAM, GPU)
 # and configures itself for optimal performance.
 #
 # Override any setting with environment variables:
-#   SLOPTOTAL_PROFILE=lite ./scripts/start.sh        # Force lite mode (low RAM)
-#   SLOPTOTAL_DEVICE=cpu ./scripts/start.sh          # Force CPU even if GPU available
+#   SLOPTOTAL_DEVICE=cuda ./scripts/start.sh         # Use NVIDIA CUDA GPU
+#   SLOPTOTAL_DEVICE=cpu ./scripts/start.sh          # Force CPU mode
 #   SLOPTOTAL_TORCH_THREADS=4 ./scripts/start.sh     # Override thread count
 
 set -e
 cd "$(dirname "$0")/.."
 
 PORT="${SLOPTOTAL_PORT:-8000}"
-HOST="${SLOPTOTAL_HOST:-0.0.0.0}"
+HOST="${SLOPTOTAL_HOST:-127.0.0.1}"
 
 echo ""
-echo "  Starting SlopTotal..."
-echo "  Models will be downloaded on first run (~9 GB, see docs/MODELS.md)."
+echo "  Starting Slop-Check 9000..."
+echo "  Models download automatically on first run (~9.0 GB into HF_HOME)."
 echo ""
 
 # Detect if running inside venv; if not, try to activate one

@@ -144,7 +144,7 @@ class LinguisticEngine(BaseEngine):
 
     @property
     def description(self) -> str:
-        return "Phát hiện từ/cụm sáo rỗng AI thường dùng (tiếng Anh & tiếng Việt)"
+        return "Detects high-precision AI cliché words and phrases (English & Vietnamese)"
 
     @property
     def code(self) -> str:

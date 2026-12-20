@@ -37,12 +37,16 @@ def test_direct_calls_stop_at_the_limit_with_a_retry_after():
     r = c.post("/api/web/analyze")
     assert r.status_code == 429
     assert 0 < int(r.headers["retry-after"]) <= 86400
-    assert "sloptotal.com" in r.json()["error"]
+    assert "slop-check-9000" in r.json()["error"]
 
 
 def test_site_and_extension_are_not_counted():
     c = make_client(1)
-    for origin in ("https://sloptotal.com", "chrome-extension://abcdefghijklmnop"):
+    for origin in (
+        "http://localhost:8000",
+        "http://127.0.0.1:8000",
+        "chrome-extension://abcdefghijklmnop",
+    ):
         for _ in range(5):
             assert c.post("/api/analyze", headers={"Origin": origin}).status_code == 200
     assert (
@@ -51,7 +55,7 @@ def test_site_and_extension_are_not_counted():
     )
     assert (
         c.post(
-            "/api/analyze", headers={"Origin": "https://sloptotal.com.evil.example"}
+            "/api/analyze", headers={"Origin": "http://localhost.evil.example"}
         ).status_code
         == 429
     )

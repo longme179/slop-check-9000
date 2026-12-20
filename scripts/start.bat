@@ -1,13 +1,13 @@
 @echo off
-REM SlopTotal - One-command local server launcher
+REM Slop-Check 9000 - One-command local server launcher
 REM Usage: scripts\start.bat
 REM
 REM The server auto-detects your hardware (CPU cores, RAM, GPU)
 REM and configures itself for optimal performance.
 REM
 REM Override any setting with environment variables:
-REM   set SLOPTOTAL_PROFILE=lite ^& scripts\start.bat       Force lite mode (low RAM)
-REM   set SLOPTOTAL_DEVICE=cpu ^& scripts\start.bat         Force CPU even if GPU available
+REM   set SLOPTOTAL_DEVICE=cuda ^& scripts\start.bat        Use NVIDIA CUDA GPU
+REM   set SLOPTOTAL_DEVICE=cpu ^& scripts\start.bat         Force CPU mode
 REM   set SLOPTOTAL_TORCH_THREADS=4 ^& scripts\start.bat    Override thread count
 
 setlocal
@@ -16,11 +16,11 @@ pushd "%~dp0.."
 set "PORT=%SLOPTOTAL_PORT%"
 if not defined PORT set "PORT=8000"
 set "HOST=%SLOPTOTAL_HOST%"
-if not defined HOST set "HOST=0.0.0.0"
+if not defined HOST set "HOST=127.0.0.1"
 
 echo.
-echo   Starting SlopTotal...
-echo   Models will be downloaded on first run (~9 GB, see docs/MODELS.md).
+echo   Starting Slop-Check 9000...
+echo   Models download automatically on first run (~9.0 GB into HF_HOME).
 echo.
 
 REM Detect if running inside venv; if not, try to activate one

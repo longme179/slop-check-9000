@@ -1,23 +1,16 @@
-"""The regex/statistics engines need no model weights, so they can be pinned
-down exactly. The neural engines are measured in tests/eval/ instead."""
+"""The regex/statistics engines need no model weights, so they can be pinned down exactly."""
 
 import pytest
 
 from app.engines.formulaic import FormulaicEngine
 from app.engines.linguistic import LinguisticEngine
-from app.engines.readability import ReadabilityEngine
-from app.engines.sentiment import SentimentEngine
 from app.engines.structural import StructuralEngine
-from app.engines.vocabulary import VocabularyEngine
 from tests.samples import AI_TEXT, HUMAN_TEXT
 
 ENGINES = [
     LinguisticEngine,
     FormulaicEngine,
     StructuralEngine,
-    VocabularyEngine,
-    ReadabilityEngine,
-    SentimentEngine,
 ]
 
 
@@ -43,17 +36,23 @@ def test_stock_phrases_score_higher_than_plain_prose(engine_cls):
     assert engine.analyze(AI_TEXT).score > engine.analyze(HUMAN_TEXT).score
 
 
-def test_the_chinese_engine_does_not_run_on_other_languages(monkeypatch):
-    """Outside Chinese it reports a neutral 0.5 and never loads its model."""
-    from app.engines import classifier_zh
+def test_vietnamese_lazy_engines_do_not_load_on_english(monkeypatch):
+    """On English text, VI-only lazy engines return 0.0 and never load their weights."""
+    from app.engines import classifier_faid_vi, classifier_phobert_vi
 
     def boom():
-        raise AssertionError("model loaded for a non-Chinese text")
+        raise AssertionError("VI model loaded for English text")
 
-    monkeypatch.setattr(classifier_zh, "_load_model", boom)
-    result = classifier_zh.ClassifierChineseEngine().analyze(
+    monkeypatch.setattr(classifier_phobert_vi, "_load_model", boom)
+    monkeypatch.setattr(classifier_faid_vi, "_load_model", boom)
+    en_text = (
         "The council approved the plan after months of debate, and residents "
         "said nobody had asked them about it."
     )
-    assert result.score == 0.5
-    assert "Chinese text only" in result.details
+    for eng in (
+        classifier_phobert_vi.ClassifierPhoBertViEngine(),
+        classifier_faid_vi.ClassifierFaidViEngine(),
+    ):
+        result = eng.analyze(en_text)
+        assert result.score == 0.0
+        assert result.details.startswith("Not run:")

@@ -211,11 +211,9 @@ def format_banner(hw: dict, profile: str, config: dict) -> str:
     lines.extend(
         [
             "",
-            "  Dashboard:  http://localhost:8000",
-            "  API:        http://localhost:8000/api/quick-score",
-            "",
-            "  Useful? A star helps others find it:",
-            "  https://github.com/pablocaeg/sloptotal",
+            "  Dashboard:  http://127.0.0.1:8000",
+            "  API Docs:   http://127.0.0.1:8000/docs",
+            "  Repo:       https://github.com/longme179/slop-check-9000",
             "",
         ]
     )

@@ -126,7 +126,7 @@ class ClassifierMmBertEngine(BaseEngine):
 
     @property
     def description(self) -> str:
-        return "mmBERT-base 307M ONNX INT8 chạy CPU (0 MB VRAM, MIT) — 0.989 EN AUC, 0% FP trên người Việt"
+        return "mmBERT-base 307M ONNX INT8 on CPU (0 MB VRAM, MIT) — 0.989 EN AUC, 0.968 VI AUC"
 
     @property
     def code(self) -> str:

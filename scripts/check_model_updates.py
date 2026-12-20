@@ -85,8 +85,8 @@ def issue_markdown(drift: list[dict]) -> str:
     main has moved past its pin."""
     lines = [
         "These models have a newer commit on Hugging Face than the revision "
-        "pinned in `app/config.py` (`MODEL_REVISIONS`). SlopTotal keeps loading "
-        "the pinned commit until the pin is bumped.",
+        "pinned in `app/config.py` (`MODEL_REVISIONS`). Slop-Check 9000 keeps "
+        "loading the pinned commit until the pin is bumped.",
         "",
         "| Model | Pinned | Upstream main | Upstream updated | Changes |",
         "|---|---|---|---|---|",
@@ -100,13 +100,9 @@ def issue_markdown(drift: list[dict]) -> str:
         )
     lines += [
         "",
-        "To adopt a new revision, follow «Updating a model» in "
-        "[docs/CALIBRATION.md](../blob/master/docs/CALIBRATION.md): change the pin, "
-        "re-run the SlopBench corpora, refit if the scores moved, and open a PR "
-        "with the before/after numbers.",
-        "",
-        "Opened by `.github/workflows/model-updates.yml` "
-        "(`scripts/check_model_updates.py`).",
+        "To adopt a new revision, update its SHA in `app/config.py`, "
+        "re-benchmark and recalibrate `app/calibration.json`, and verify "
+        "before/after metrics before merging.",
     ]
     return "\n".join(lines) + "\n"
 

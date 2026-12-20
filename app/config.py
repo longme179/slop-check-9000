@@ -24,7 +24,7 @@ DB_BUSY_TIMEOUT = int(os.getenv("SLOPTOTAL_DB_BUSY_TIMEOUT", "5000"))  # millise
 # API quota does not count.
 FIRST_PARTY_ORIGINS = os.getenv(
     "SLOPTOTAL_FIRST_PARTY_ORIGINS",
-    r"^(chrome-extension://.*|http://localhost(:\d+)?|https://sloptotal\.com|https://pablocaeg\.github\.io)$",
+    r"^(chrome-extension://.*|http://localhost(:\d+)?|http://127\.0\.0\.1(:\d+)?)$",
 )
 # Analyses per client IP per UTC day for calls from anywhere else (0 = no limit).
 # See app/direct_quota.py.

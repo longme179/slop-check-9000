@@ -107,7 +107,7 @@ class ClassifierFaidViEngine(BaseEngine):
 
     @property
     def description(self) -> str:
-        return "XLM-RoBERTa đối sánh FAID-v1 (279M, MIT, nạp lazy & hoán đổi VRAM cho VI) — mạnh trên học thuật/Gemini & 0% báo nhầm truyện kể"
+        return "FAID-v1 XLM-RoBERTa contrastive encoder (279M, MIT, lazy GPU with EN/VI VRAM swap) — strong on Vietnamese academic & Gemini prose"
 
     @property
     def code(self) -> str:
@@ -131,7 +131,7 @@ class ClassifierFaidViEngine(BaseEngine):
                 engine_name=self.name,
                 score=0.0,
                 verdict=score_to_engine_verdict(0.0),
-                details="Not run: FAID-v1 XLM-R chỉ nạp lazy vào GPU khi phát hiện văn bản tiếng Việt (0 MB VRAM trên tiếng Anh)",
+                details="Not run: FAID-v1 XLM-R VI loads lazily on GPU for Vietnamese text only (0 MB VRAM on English)",
                 description=self.description,
             )
 

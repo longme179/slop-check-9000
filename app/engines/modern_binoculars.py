@@ -11,7 +11,7 @@ class ModernBinocularsEngine(BaseEngine):
 
     @property
     def description(self) -> str:
-        return "Zero-shot PPL/X-PPL dùng cặp Qwen2.5-0.5B Base+Instruct (Apache-2.0) — 0.925 AUC tiếng Việt, chống lỗi thời LLM mới"
+        return "Zero-shot PPL/X-PPL ratio using Qwen2.5-0.5B Base + Instruct (Apache-2.0) — 0.971 VI AUC, resilient to unseen LLMs"
 
     @property
     def code(self) -> str:

@@ -1,16 +1,17 @@
 services:
-  sloptotal:
+  slop-check-9000:
     build:
       context: ..
       dockerfile: docker/Dockerfile
     ports:
       - "8000:8000"
     volumes:
-      # Persist downloaded models across container restarts
-      - sloptotal-models:/app/models
-      - sloptotal-data:/app/data
+      # Persist downloaded models and SQLite reports across container restarts
+      - slopcheck-models:/app/models
+      - slopcheck-data:/app/data
     environment:
       - HF_HOME=/app/models
+      - SLOPTOTAL_LOCAL_MODE=1
 
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
@@ -21,10 +22,9 @@ services:
 
     restart: unless-stopped
 
-  # NVIDIA GPU: this image installs CPU-only PyTorch (requirements.txt), so
-  # reserving a GPU here would not move the models to it. Run from source with
-  # a CUDA build of torch instead: README.md, "Configuration", "NVIDIA GPU".
+  # NVIDIA GPU: this image installs CPU PyTorch (requirements.txt). For CUDA
+  # acceleration, run locally in a venv with a CUDA PyTorch wheel (see README.md).
 
 volumes:
-  sloptotal-models:
-  sloptotal-data:
+  slopcheck-models:
+  slopcheck-data:

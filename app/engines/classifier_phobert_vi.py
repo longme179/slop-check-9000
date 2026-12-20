@@ -87,7 +87,7 @@ class ClassifierPhoBertViEngine(BaseEngine):
 
     @property
     def description(self) -> str:
-        return "PhoBERT-large chuyên Tiếng Việt (370M, MIT, nạp lazy & hoán đổi VRAM cho VI) — 0.958 báo chí & 0.911 Gemini VI"
+        return "Native Vietnamese PhoBERT-large (370M, MIT, lazy GPU with EN/VI VRAM swap) — 0.958 VI news & 0.911 Gemini VI AUC"
 
     @property
     def code(self) -> str:
@@ -111,7 +111,7 @@ class ClassifierPhoBertViEngine(BaseEngine):
                 engine_name=self.name,
                 score=0.0,
                 verdict=score_to_engine_verdict(0.0),
-                details="Not run: PhoBERT-large chỉ nạp lazy vào GPU khi phát hiện văn bản tiếng Việt (0 MB VRAM trên tiếng Anh)",
+                details="Not run: PhoBERT-large VI loads lazily on GPU for Vietnamese text only (0 MB VRAM on English)",
                 description=self.description,
             )
 

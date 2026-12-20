@@ -52,7 +52,6 @@ from app.engine_status import get_health_summary, mark_failed, mark_loaded
 from app.queue_manager import QueueManager
 from app.routes.api import router as api_router
 from app.routes.local import router as local_router
-from app.routes.og import router as og_router
 from app.routes.queue import router as queue_router
 from app.routes.web import router as web_router
 
@@ -205,19 +204,7 @@ app.state.queue_manager = None  # set in lifespan
 app.include_router(web_router)
 app.include_router(api_router)
 app.include_router(local_router)
-app.include_router(og_router)
 app.include_router(queue_router)
-
-
-STAR_LINE = (
-    "SlopTotal is free and open source. If it helps you, a star helps others "
-    "find it: https://github.com/pablocaeg/sloptotal"
-)
-
-
-def _quiet() -> bool:
-    """SLOPTOTAL_QUIET=1 drops the one-line star invitation from the startup log."""
-    return os.getenv("SLOPTOTAL_QUIET", "").strip().lower() in {"1", "true", "yes"}
 
 
 async def _retention_loop():

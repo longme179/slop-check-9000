@@ -1,27 +1,22 @@
-FROM python:3.14-slim AS builder
+FROM python:3.11-slim AS builder
 
 WORKDIR /build
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
-FROM python:3.14-slim
+FROM python:3.11-slim
 
 WORKDIR /app
-
-# libfribidi lets Pillow's text layout (raqm) shape Arabic and Devanagari on
-# report preview cards (app/og); Pillow's wheels load it at runtime.
-RUN apt-get update && apt-get install -y --no-install-recommends libfribidi0 && \
-    rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /install /usr/local
 COPY . .
 
-RUN useradd -r -s /bin/false sloptotal && \
+RUN useradd -r -s /bin/false slopcheck && \
     mkdir -p /app/models /app/data && \
-    chown -R sloptotal:sloptotal /app/models /app/data
+    chown -R slopcheck:slopcheck /app/models /app/data
 
-USER sloptotal
+USER slopcheck
 
 ENV HF_HOME=/app/models
 EXPOSE 8000

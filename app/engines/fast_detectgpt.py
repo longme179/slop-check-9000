@@ -11,7 +11,7 @@ class FastDetectGPTEngine(BaseEngine):
 
     @property
     def description(self) -> str:
-        return "Độ cong xác suất có điều kiện (ICLR 2024) dùng chung pass Qwen2.5-0.5B (+0 MB VRAM) — báo nhầm ESL rất thấp"
+        return "Conditional probability curvature (ICLR 2024) on the shared Qwen2.5-0.5B pass (+0 MB VRAM) — cross-model on VI (0.953 AUC), low ESL FP"
 
     @property
     def code(self) -> str:
