@@ -80,7 +80,8 @@ LARGE_ENGINES = frozenset(
         "classifier_voi",
         "classifier_gradient",
         "classifier_vanguard",
-        "classifier_tabularis",
+        "classifier_phobert_vi",
+        "classifier_faid_vi",
     }
 )
 GPT2_ENGINES: frozenset[str] = frozenset(

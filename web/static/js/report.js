@@ -134,10 +134,14 @@
                 inspSecond.textContent = "Vanguard: " + sent.signals.vanguard.toFixed(1) + "%";
                 inspSecond.hidden = false;
             } else if (sent.signals && typeof sent.signals.mmbert === "number") {
-                inspSecond.textContent = "mmBERT: " + sent.signals.mmbert.toFixed(1) + "%";
-                inspSecond.hidden = false;
-            } else if (sent.signals && typeof sent.signals.tabularis === "number") {
-                inspSecond.textContent = "Tabularis: " + sent.signals.tabularis.toFixed(1) + "%";
+                var viParts = ["mmBERT: " + sent.signals.mmbert.toFixed(1) + "%"];
+                if (typeof sent.signals.faid === "number") {
+                    viParts.push("FAID: " + sent.signals.faid.toFixed(1) + "%");
+                }
+                if (typeof sent.signals.phobert === "number") {
+                    viParts.push("PhoBERT: " + sent.signals.phobert.toFixed(1) + "%");
+                }
+                inspSecond.textContent = viParts.join(" · ");
                 inspSecond.hidden = false;
             } else {
                 inspSecond.hidden = true;

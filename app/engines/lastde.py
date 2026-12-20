@@ -47,9 +47,11 @@ class LastdeEngine(BaseEngine):
             )
 
         lang = detect_language(text)
-        center = -0.76 if lang == "vi" else -0.90
+        if lang == "vi":
+            score = sigmoid_norm(m["lastde"], center=-0.771, scale=0.164)
+        else:
+            score = sigmoid_norm(m["lastde"], center=-0.90, scale=0.08)
         raw = m["lastde"]
-        score = sigmoid_norm(raw, center=center, scale=0.08)
         return EngineResult(
             engine_name=self.name,
             score=round(min(max(score, 0.0), 1.0), 3),

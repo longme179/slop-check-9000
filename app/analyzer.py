@@ -40,15 +40,16 @@ from app.database import (
 )
 from app.engine_status import mark_failed, mark_loaded
 from app.engines.base import fast_windows
+from app.engines.classifier_faid_vi import ClassifierFaidViEngine
 from app.engines.classifier_gradient import ClassifierGradientEngine
 from app.engines.classifier_mmbert import ClassifierMmBertEngine
+from app.engines.classifier_phobert_vi import ClassifierPhoBertViEngine
 from app.engines.classifier_sloptotal_fast import (
     ClassifierSlopTotalFastEngine,
     is_fast_onnx_available,
     mark_fast_onnx_failed,
     mark_fast_onnx_ok,
 )
-from app.engines.classifier_tabularis import ClassifierTabularisEngine
 from app.engines.classifier_vanguard import ClassifierVanguardEngine
 from app.engines.classifier_voi import ClassifierVoiEngine
 from app.engines.fast_detectgpt import FastDetectGPTEngine
@@ -102,7 +103,8 @@ _voi_engine = ClassifierVoiEngine()
 _gradient_engine = ClassifierGradientEngine()
 _vanguard_engine = ClassifierVanguardEngine()
 _mmbert_engine = ClassifierMmBertEngine()
-_tabularis_engine = ClassifierTabularisEngine()
+_phobert_vi_engine = ClassifierPhoBertViEngine()
+_faid_vi_engine = ClassifierFaidViEngine()
 _modern_binoculars_engine = ModernBinocularsEngine()
 _fast_detectgpt_engine = FastDetectGPTEngine()
 _lastde_engine = LastdeEngine()
@@ -133,19 +135,22 @@ _quick_engines = [
 _quick_engines_vi = [
     ("classifier_gradient", _gradient_engine),
     ("classifier_mmbert", _mmbert_engine),
+    ("classifier_faid_vi", _faid_vi_engine),
+    ("classifier_phobert_vi", _phobert_vi_engine),
     ("linguistic", _linguistic_engine),
     ("formulaic", _formulaic_engine),
 ]
 
-# High-diversity EN + VI powerhouse roster (11 engines across 4 paradigms)
+# High-diversity EN + VI powerhouse roster (12 engines across 4 paradigms)
 _engines = [
     # Tier A — Core neural classifiers (UltraBERT + DeBERTa + ModernBERT + mmBERT ONNX)
     ("classifier_voi", _voi_engine),
     ("classifier_gradient", _gradient_engine),
     ("classifier_vanguard", _vanguard_engine),
     ("classifier_mmbert", _mmbert_engine),
-    # Tier B — Lazy Vietnamese GPU classifier (0 VRAM on English)
-    ("classifier_tabularis", _tabularis_engine),
+    # Tier B — Native Vietnamese lazy GPU classifiers (swap cleanly with Voi+Vanguard)
+    ("classifier_phobert_vi", _phobert_vi_engine),
+    ("classifier_faid_vi", _faid_vi_engine),
     # Tier C — Modern Zero-Shot Causal-LM statistical cluster (shared Qwen2.5-0.5B pass, EN + VI)
     ("modern_binoculars", _modern_binoculars_engine),
     ("fast_detectgpt", _fast_detectgpt_engine),
@@ -169,7 +174,8 @@ _ENGINE_COST = {
     "modern_binoculars": 3,
     "fast_detectgpt": 3,
     "lastde": 3,
-    "classifier_tabularis": 3,
+    "classifier_phobert_vi": 3,
+    "classifier_faid_vi": 3,
     "classifier_mmbert": 2,
 }
 

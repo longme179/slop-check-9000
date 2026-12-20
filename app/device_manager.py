@@ -4,8 +4,9 @@ import gc
 import importlib
 import logging
 import os
+import sys
 import threading
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 
 import torch
 
@@ -34,9 +35,17 @@ _PYTORCH_ENGINE_ATTRS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("app.engines.classifier_voi", ("_model",)),
     ("app.engines.classifier_gradient", ("_model",)),
     ("app.engines.classifier_vanguard", ("_model",)),
-    ("app.engines.classifier_tabularis", ("_model",)),
+    ("app.engines.classifier_phobert_vi", ("_model",)),
+    ("app.engines.classifier_faid_vi", ("_model",)),
     ("app.engines.slm_cache", ("_obs_model", "_perf_model")),
 )
+
+# Language-exclusive GPU groups that swap cleanly with CPU RAM so peak VRAM stays
+# ~4.0-4.2 GB on 6 GB GPUs for both English and Vietnamese scans.
+_LANG_GPU_GROUPS: dict[str, tuple[str, ...]] = {
+    "en": ("app.engines.classifier_voi", "app.engines.classifier_vanguard"),
+    "vi": ("app.engines.classifier_phobert_vi", "app.engines.classifier_faid_vi"),
+}
 
 
 def get_cuda_dtype() -> torch.dtype:
@@ -100,6 +109,62 @@ def place_model(model, name: str = "model"):
         model.to(device="cpu", dtype=torch.float32)
         torch.cuda.empty_cache()
         return model
+
+
+def _offload_other_language_unlocked(lang: str) -> int:
+    """Move opposite-language GPU models to CPU RAM (keeping bf16 weights compact).
+
+    Caller must hold `_GPU_INFERENCE_LOCK`.
+    """
+    if get_device() != "cuda" or not torch.cuda.is_available():
+        return 0
+    moved = 0
+    for other_lang, modules in _LANG_GPU_GROUPS.items():
+        if other_lang == lang:
+            continue
+        for module_path in modules:
+            mod = sys.modules.get(module_path)
+            if mod is None:
+                continue
+            model = getattr(mod, "_model", None)
+            if model is None or not hasattr(model, "parameters"):
+                continue
+            try:
+                if next(model.parameters()).device.type == "cuda":
+                    model.to(device="cpu")
+                    moved += 1
+            except Exception:
+                continue
+    if moved:
+        try:
+            torch.cuda.empty_cache()
+        except Exception:
+            pass
+        log.info(
+            f"Swapped {moved} non-{lang} model(s) to CPU RAM for {lang} GPU headroom"
+        )
+    return moved
+
+
+def prepare_language_gpu(lang: str) -> None:
+    """Free opposite-language GPU models before loading a language-specific model."""
+    if get_device() != "cuda" or not torch.cuda.is_available():
+        return
+    with _GPU_INFERENCE_LOCK:
+        _offload_other_language_unlocked(lang)
+
+
+@contextmanager
+def gpu_for_language(model, lang: str, name: str = "model"):
+    """Acquire the GPU guard and ensure a language-swappable model is back on CUDA."""
+    if get_device() != "cuda" or not hasattr(model, "parameters"):
+        yield next(model.parameters()).device if hasattr(model, "parameters") else "cpu"
+        return
+    with _GPU_INFERENCE_LOCK:
+        if next(model.parameters()).device.type != "cuda":
+            _offload_other_language_unlocked(lang)
+            place_model(model, name)
+        yield next(model.parameters()).device
 
 
 def gpu_inference_guard(device):

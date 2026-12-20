@@ -85,3 +85,12 @@ def test_get_vram_status_and_unload_on_cpu(monkeypatch):
     assert res["sleeping"] is True
     assert res["unloaded"] >= 0
 
+
+def test_gpu_for_language_is_noop_on_cpu(monkeypatch):
+    monkeypatch.setattr(device_manager, "get_device", lambda: "cpu")
+    m = nn.Linear(8, 8)
+    with device_manager.gpu_for_language(m, "vi", "fake-vi") as dev:
+        assert dev.type == "cpu"
+    device_manager.prepare_language_gpu("vi")
+
+

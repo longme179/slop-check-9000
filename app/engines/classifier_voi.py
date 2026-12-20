@@ -4,7 +4,7 @@ import torch
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 from app.config import MODEL_REVISIONS
-from app.device_manager import gpu_inference_guard, place_model
+from app.device_manager import gpu_for_language, place_model, prepare_language_gpu
 from app.engines.base import (
     LARGE_MODEL_MAX_WINDOWS,
     BaseEngine,
@@ -34,6 +34,7 @@ def _load_model():
     if _model is None:
         with _load_lock:
             if _model is None:
+                prepare_language_gpu("en")
                 _tokenizer = AutoTokenizer.from_pretrained(
                     _MODEL_NAME, revision=_REVISION
                 )
@@ -46,7 +47,6 @@ def _load_model():
 
 
 def _score_chunk(text: str, model, tokenizer) -> float:
-    device = next(model.parameters()).device
     inputs = tokenizer(
         _preprocess(text),
         return_tensors="pt",
@@ -54,9 +54,10 @@ def _score_chunk(text: str, model, tokenizer) -> float:
         max_length=_MAX_LENGTH,
     )
     inputs.pop("token_type_ids", None)
-    inputs = {k: v.to(device) for k, v in inputs.items()}
-    with gpu_inference_guard(device), torch.inference_mode():
-        logits = model(**inputs).logits.float()
+    with gpu_for_language(model, "en", "Voi UltraBERT-380M") as device:
+        inputs = {k: v.to(device) for k, v in inputs.items()}
+        with torch.inference_mode():
+            logits = model(**inputs).logits.float()
     return float(torch.sigmoid(logits).reshape(-1)[0].item())
 
 
@@ -65,24 +66,24 @@ def _score_batch(
 ) -> list[float]:
     if not texts:
         return []
-    device = next(model.parameters()).device
     scores: list[float] = []
     proc = [_preprocess(t) for t in texts]
-    for i in range(0, len(proc), batch_size):
-        batch = proc[i : i + batch_size]
-        inputs = tokenizer(
-            batch,
-            return_tensors="pt",
-            padding=True,
-            truncation=True,
-            max_length=_MAX_LENGTH,
-        )
-        inputs.pop("token_type_ids", None)
-        inputs = {k: v.to(device) for k, v in inputs.items()}
-        with gpu_inference_guard(device), torch.inference_mode():
-            logits = model(**inputs).logits.float()
-        probs = torch.sigmoid(logits).reshape(-1).tolist()
-        scores.extend(float(p) for p in probs)
+    with gpu_for_language(model, "en", "Voi UltraBERT-380M") as device:
+        for i in range(0, len(proc), batch_size):
+            batch = proc[i : i + batch_size]
+            inputs = tokenizer(
+                batch,
+                return_tensors="pt",
+                padding=True,
+                truncation=True,
+                max_length=_MAX_LENGTH,
+            )
+            inputs.pop("token_type_ids", None)
+            inputs = {k: v.to(device) for k, v in inputs.items()}
+            with torch.inference_mode():
+                logits = model(**inputs).logits.float()
+            probs = torch.sigmoid(logits).reshape(-1).tolist()
+            scores.extend(float(p) for p in probs)
     return scores
 
 

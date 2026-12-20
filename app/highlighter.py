@@ -1,8 +1,8 @@
 """Sentence-level & AI-phrase highlighting using already-loaded classifiers.
 
 Auto-routes by document language:
-- English/other: batched Gradient DeBERTa + Voi UltraBERT-380M (GPU, 0.998 AUC / 0.962 short 50w)
-- Vietnamese: batched Gradient DeBERTa (GPU) + Multilingual mmBERT ONNX (CPU, 0% FP on short VI)
+- English/other: batched Gradient DeBERTa + Voi UltraBERT-380M + Vanguard ModernBERT
+- Vietnamese: batched Gradient DeBERTa + Multilingual mmBERT ONNX + FAID-v1 + PhoBERT-large VI
 Combined with exact character-offset EN/VI phrase spans from Linguistic Markers
 and Formulaic Patterns.
 """
@@ -15,8 +15,10 @@ import time
 
 from app.calibration import quick_score
 from app.config import SCORE_CLEAN, SCORE_LIKELY_AI, SCORE_LOW_RISK, SCORE_SUSPICIOUS
+from app.engines.classifier_faid_vi import ClassifierFaidViEngine
 from app.engines.classifier_gradient import ClassifierGradientEngine
 from app.engines.classifier_mmbert import ClassifierMmBertEngine
+from app.engines.classifier_phobert_vi import ClassifierPhoBertViEngine
 from app.engines.classifier_vanguard import ClassifierVanguardEngine
 from app.engines.classifier_voi import ClassifierVoiEngine
 from app.engines.formulaic import (
@@ -55,6 +57,8 @@ _gradient_engine = ClassifierGradientEngine()
 _voi_engine = ClassifierVoiEngine()
 _vanguard_engine = ClassifierVanguardEngine()
 _mmbert_engine = ClassifierMmBertEngine()
+_faid_vi_engine = ClassifierFaidViEngine()
+_phobert_vi_engine = ClassifierPhoBertViEngine()
 _formulaic_engine = FormulaicEngine()
 _linguistic_engine = LinguisticEngine()
 
@@ -309,8 +313,12 @@ def _highlight_analyze_sync(text: str) -> dict:
     is_vi = lang == "vi"
     grad_scores = _gradient_engine.analyze_batch(batch_list) if batch_list else []
     vang_scores: list[float] = []
+    faid_scores: list[float] = []
+    phobert_scores: list[float] = []
     if is_vi:
         second_scores = _mmbert_engine.analyze_batch(batch_list) if batch_list else []
+        faid_scores = _faid_vi_engine.analyze_batch(batch_list) if batch_list else []
+        phobert_scores = _phobert_vi_engine.analyze_batch(batch_list) if batch_list else []
         second_engine_key = "classifier_mmbert"
         second_signal_key = "mmbert"
     else:
@@ -371,7 +379,18 @@ def _highlight_analyze_sync(text: str) -> dict:
             "gradient": round(g_prob * 100, 1),
             second_signal_key: round(s2_prob * 100, 1),
         }
-        if not is_vi and vang_scores:
+        if is_vi:
+            if faid_scores:
+                f_prob = alpha * faid_scores[s_idx] + (1.0 - alpha) * faid_scores[c_idx]
+                q_inputs["classifier_faid_vi"] = f_prob
+                sig_out["faid"] = round(f_prob * 100, 1)
+            if phobert_scores:
+                p_prob = (
+                    alpha * phobert_scores[s_idx] + (1.0 - alpha) * phobert_scores[c_idx]
+                )
+                q_inputs["classifier_phobert_vi"] = p_prob
+                sig_out["phobert"] = round(p_prob * 100, 1)
+        elif vang_scores:
             v_prob = alpha * vang_scores[s_idx] + (1.0 - alpha) * vang_scores[c_idx]
             q_inputs["classifier_vanguard"] = v_prob
             sig_out["vanguard"] = round(v_prob * 100, 1)

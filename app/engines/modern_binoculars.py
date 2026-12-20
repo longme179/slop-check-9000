@@ -47,8 +47,10 @@ class ModernBinocularsEngine(BaseEngine):
             )
 
         lang = detect_language(text)
-        center = -0.86 if lang == "vi" else -0.99
-        score = sigmoid_norm(m["bino_neg"], center=center, scale=0.055)
+        if lang == "vi":
+            score = sigmoid_norm(m["bino_neg"], center=-0.856, scale=0.083)
+        else:
+            score = sigmoid_norm(m["bino_neg"], center=-0.99, scale=0.055)
         return EngineResult(
             engine_name=self.name,
             score=round(min(max(score, 0.0), 1.0), 3),

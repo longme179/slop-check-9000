@@ -47,13 +47,20 @@ class FastDetectGPTEngine(BaseEngine):
             )
 
         lang = detect_language(text)
-        center = 0.35 if lang == "vi" else -0.60
-        raw = m["fdgpt_self"]
-        score = sigmoid_norm(raw, center=center, scale=1.20)
+        if lang == "vi":
+            # Cross-model curvature (Base observer vs Instruct performer) gives 0.953 VI AUC
+            # (+9.3% TPR@2% FPR over self-curvature) on clean Vietnamese prose.
+            raw = m["fdgpt_cross"]
+            score = sigmoid_norm(raw, center=2.606, scale=1.650)
+            mode_lbl = "cross"
+        else:
+            raw = m["fdgpt_self"]
+            score = sigmoid_norm(raw, center=-0.60, scale=1.20)
+            mode_lbl = "self"
         return EngineResult(
             engine_name=self.name,
             score=round(min(max(score, 0.0), 1.0), 3),
             verdict=score_to_engine_verdict(score),
-            details=f"Curvature z={raw:+.2f} (Qwen2.5-0.5B zero-shot, shared pass, {m['n_tokens']} tok)",
+            details=f"Curvature z={raw:+.2f} ({mode_lbl}, Qwen2.5-0.5B zero-shot, shared pass, {m['n_tokens']} tok)",
             description=self.description,
         )

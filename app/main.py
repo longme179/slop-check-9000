@@ -310,8 +310,8 @@ def _preload_models():
     def _preload():
         global _preload_active, _preload_done, _preload_total
         try:
-            # Preload the 6 core loaders (~4.3 GB GPU VRAM + 0 MB VRAM ONNX CPU).
-            # Tabularis ModernBERT stays lazy and only loads when Vietnamese text is scanned.
+            # Preload the 6 core loaders (~4.2 GB GPU VRAM + 0 MB VRAM ONNX CPU).
+            # PhoBERT-large VI and FAID-v1 stay lazy and swap with Voi+Vanguard on Vietnamese scans.
             loaders = [
                 ("Voi UltraBERT-380M", "app.engines.classifier_voi", "_load_model"),
                 ("Gradient DeBERTa", "app.engines.classifier_gradient", "_load_model"),

@@ -88,9 +88,11 @@ class StructuralEngine(BaseEngine):
         if colon_density > 8:
             signals.append(f"Colon density: {colon_density:.1f}/1k words")
 
-        # 7. Colon-introduced definitions ("Term: Explanation")
+        # 7. Colon-introduced definitions ("Term: Explanation" — ASCII + Vietnamese Unicode)
         colon_defs = len(
-            re.findall(r"[A-Z][a-z]+(?:\s[A-Z]?[a-z]+){0,3}:\s[A-Z]", text)
+            re.findall(
+                r"\b[A-ZÀ-ÝĐ][^\W\d_]+(?:\s[^\W\d_]+){0,3}:\s[A-ZÀ-ÝĐ]", text
+            )
         )
         colon_def_score = min(colon_defs / 3.0, 1.0)
         if colon_defs > 0:

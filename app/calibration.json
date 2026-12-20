@@ -1,6 +1,6 @@
 {
-  "version": "2026-12-21",
-  "source": "SlopBench EN 11-engine (5,581 rows LOSO) + Vietnamese VI-clean 11-engine (240 rows 5-fold CV)",
+  "version": "2026-12-21-vi2",
+  "source": "SlopBench EN 12-engine (5,581 rows LOSO) + Vietnamese v2 12-engine (800 clean multi-domain rows: FAIDSet + ICCIES-2025 + General Prose, 5-fold CV)",
   "multilingual": {
     "short_alpha": 82.64,
     "short_ref_words": 150,
@@ -10,7 +10,8 @@
       "classifier_gradient": 0.35,
       "classifier_vanguard": 0.0,
       "classifier_mmbert": 0.75,
-      "classifier_tabularis": 0.0,
+      "classifier_phobert_vi": 0.0,
+      "classifier_faid_vi": 0.0,
       "modern_binoculars": 0.25,
       "fast_detectgpt": 0.08,
       "lastde": 0.04,
@@ -85,7 +86,8 @@
       "classifier_gradient": 0.3962,
       "classifier_vanguard": 0.1876,
       "classifier_mmbert": 0.224,
-      "classifier_tabularis": 0.0,
+      "classifier_phobert_vi": 0.0,
+      "classifier_faid_vi": 0.0,
       "modern_binoculars": 0.0989,
       "fast_detectgpt": 0.1466,
       "lastde": 0.0,
@@ -123,45 +125,47 @@
     ]
   },
   "vietnamese": {
-    "intercept": 1.4425,
+    "intercept": 0.7365,
+    "logit_eps": 0.03,
     "weights": {
       "classifier_voi": 0.0,
-      "classifier_gradient": 0.4161,
+      "classifier_gradient": 0.7258,
       "classifier_vanguard": 0.0,
-      "classifier_mmbert": 0.3348,
-      "classifier_tabularis": 0.6752,
-      "modern_binoculars": 0.2791,
-      "fast_detectgpt": 0.0,
-      "lastde": 0.0422,
-      "structural": 0.4171,
+      "classifier_mmbert": 0.7705,
+      "classifier_phobert_vi": 0.2284,
+      "classifier_faid_vi": 0.5093,
+      "modern_binoculars": 1.2421,
+      "fast_detectgpt": 0.3123,
+      "lastde": 0.0,
+      "structural": 0.0,
       "formulaic": 0.0,
-      "linguistic": 0.1162
+      "linguistic": 0.0
     },
-    "length_k": 30.0,
-    "length_neutral": -1.7129,
+    "length_k": 20.0,
+    "length_neutral": -4.5549,
     "band_knots": [
       [
-        -7.8308,
+        -7.0521,
         0.0
       ],
       [
-        -1.8308,
+        -3.0521,
         30.0
       ],
       [
-        -0.8485,
+        -1.0501,
         45.0
       ],
       [
-        -0.2315,
+        -0.3309,
         55.0
       ],
       [
-        1.549,
+        0.9622,
         80.0
       ],
       [
-        5.549,
+        4.4622,
         100.0
       ]
     ]
@@ -205,38 +209,41 @@
     ]
   },
   "quick_vi": {
-    "intercept": 0.7955,
+    "intercept": 1.4437,
+    "logit_eps": 0.03,
     "weights": {
-      "classifier_gradient": 0.3553,
-      "classifier_mmbert": 0.7162,
+      "classifier_gradient": 0.7685,
+      "classifier_mmbert": 0.8797,
+      "classifier_faid_vi": 0.8462,
+      "classifier_phobert_vi": 0.1962,
       "formulaic": 0.0,
-      "linguistic": 0.208
+      "linguistic": 0.0
     },
     "length_k": 5.0,
-    "length_neutral": -0.4,
+    "length_neutral": -2.9989,
     "band_knots": [
       [
-        -6.8043,
+        -5.5168,
         0.0
       ],
       [
-        -0.8043,
+        -1.5168,
         30.0
       ],
       [
-        -0.5369,
+        0.0619,
         45.0
       ],
       [
-        -0.4869,
+        1.1157,
         55.0
       ],
       [
-        -0.4369,
+        2.5539,
         80.0
       ],
       [
-        3.5631,
+        6.0539,
         100.0
       ]
     ]

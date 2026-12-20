@@ -129,7 +129,7 @@ def test_a_thai_text_is_not_held_back_as_a_short_text():
 
 
 def test_vietnamese_and_english_language_only_engines_are_isolated():
-    """classifier_tabularis only moves Vietnamese scores; classifier_vanguard only moves English scores."""
+    """VI-only engines only move Vietnamese scores; EN-only engines only move English scores."""
     vi_text = (
         "Hội đồng thành phố đã thông qua kế hoạch phát triển hạ tầng sau nhiều tháng tranh luận sôi nổi, "
         "với sự tham gia đóng góp ý kiến từ đông đảo người dân địa phương và các chuyên gia quy hoạch đô thị "
@@ -137,14 +137,15 @@ def test_vietnamese_and_english_language_only_engines_are_isolated():
     )
     base = {key: 0.6 for key, _ in _engines}
 
-    # Tabularis does not move English scores, but moves Vietnamese scores.
-    en_low, _, en_lang = calibrated_score({**base, "classifier_tabularis": 0.01}, AI_TEXT)
-    en_high, _, _ = calibrated_score({**base, "classifier_tabularis": 0.99}, AI_TEXT)
-    assert en_lang == "en" and en_low == en_high
+    # PhoBERT-large VI and FAID-v1 do not move English scores, but move Vietnamese scores.
+    for vi_key in ("classifier_phobert_vi", "classifier_faid_vi"):
+        en_low, _, en_lang = calibrated_score({**base, vi_key: 0.01}, AI_TEXT)
+        en_high, _, _ = calibrated_score({**base, vi_key: 0.99}, AI_TEXT)
+        assert en_lang == "en" and en_low == en_high
 
-    vi_low, _, vi_lang = calibrated_score({**base, "classifier_tabularis": 0.01}, vi_text)
-    vi_high, _, _ = calibrated_score({**base, "classifier_tabularis": 0.99}, vi_text)
-    assert vi_lang == "vi" and vi_high > vi_low
+        vi_low, _, vi_lang = calibrated_score({**base, vi_key: 0.01}, vi_text)
+        vi_high, _, _ = calibrated_score({**base, vi_key: 0.99}, vi_text)
+        assert vi_lang == "vi" and vi_high > vi_low
 
     # Vanguard and Voi do not move Vietnamese scores, but move English scores.
     for en_key in ("classifier_vanguard", "classifier_voi"):
@@ -155,6 +156,38 @@ def test_vietnamese_and_english_language_only_engines_are_isolated():
         en_e_low, _, _ = calibrated_score({**base, en_key: 0.01}, AI_TEXT)
         en_e_high, _, _ = calibrated_score({**base, en_key: 0.99}, AI_TEXT)
         assert en_e_high > en_e_low
+
+
+def test_vietnamese_clean_prose_is_not_penalized_by_zero_heuristics():
+    """Zero structural/linguistic/formulaic scores must never drag down agreeing VI engines."""
+    vi_prose = " ".join(
+        [
+            "Bài nghiên cứu này tập trung đánh giá các yếu tố tác động đến mức độ hài lòng "
+            "của sinh viên đối với chất lượng dịch vụ hỗ trợ đào tạo tại bậc đại học thông qua mô hình đo lường thực nghiệm."
+        ]
+        * 5
+    )
+    scores = {
+        "classifier_voi": 0.0,
+        "classifier_vanguard": 0.0,
+        "classifier_gradient": 0.85,
+        "classifier_mmbert": 0.72,
+        "classifier_phobert_vi": 0.88,
+        "classifier_faid_vi": 0.82,
+        "modern_binoculars": 0.65,
+        "fast_detectgpt": 0.65,
+        "lastde": 0.55,
+        "structural": 0.0,
+        "formulaic": 0.0,
+        "linguistic": 0.0,
+    }
+    score_zero, _, lang = calibrated_score(scores, vi_prose)
+    score_high_heur, _, _ = calibrated_score(
+        {**scores, "structural": 0.9, "formulaic": 0.9, "linguistic": 0.9}, vi_prose
+    )
+    assert lang == "vi"
+    assert score_zero >= 55.0
+    assert score_zero == score_high_heur
 
 
 def test_vietnamese_is_supported():

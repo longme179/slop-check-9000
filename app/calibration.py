@@ -34,7 +34,8 @@ CONFIDENT = (15.0, 80.0)
 LANGUAGE_ONLY: dict[str, str] = {
     "classifier_voi": "en",
     "classifier_vanguard": "en",
-    "classifier_tabularis": "vi",
+    "classifier_phobert_vi": "vi",
+    "classifier_faid_vi": "vi",
 }
 
 
@@ -42,14 +43,15 @@ def _applies(key: str, lang: str) -> bool:
     return LANGUAGE_ONLY.get(key, lang) == lang
 
 
-def _logit(p: float) -> float:
-    p = min(max(p, 0.01), 0.99)
+def _logit(p: float, eps: float = 0.01) -> float:
+    p = min(max(p, eps), 1.0 - eps)
     return math.log(p / (1 - p))
 
 
 def _weighted(section: dict, engine_scores: dict[str, float]) -> float:
+    eps = float(section.get("logit_eps", 0.01))
     return section["intercept"] + sum(
-        weight * _logit(engine_scores.get(key, 0.5))
+        weight * _logit(engine_scores.get(key, 0.5), eps)
         for key, weight in section["weights"].items()
     )
 
