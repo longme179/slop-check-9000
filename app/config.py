@@ -42,17 +42,11 @@ GPT2_MODEL = "gpt2-medium"
 MODEL_REVISIONS = {
     "gpt2-medium": "6dcaa7a952f72f9298047fd5137cd6e4f05f41da",
     "distilgpt2": "2290a62682d06624634c1f46a6ad5be0f47f38aa",
-    "roberta-base-openai-detector": "6cba99c003b711c7fe94f8a3aa2be35a792cb6fa",
     "FacebookAI/roberta-large": "722cf37b1afa9454edce342e7895e588b6ff1d59",
     "fakespot-ai/roberta-base-ai-text-detection-v1": "f9cdb14d1f8b105f597d80fa7b56f20c6ea0e9db",
-    "Oxidane/tmr-ai-text-detector": "0ceddea903015ef99cbaa040a4d8a216aed9c683",
-    "ShantanuT01/BERT-tiny-RAID": "cbc7e63d4749e8a84f2f07d23576639ef979d6fa",
-    "MayZhou/e5-small-lora-ai-generated-detector": "483fc4969592dc20e00e5130e7187b5dd25dbcc7",
     "SuperAnnotate/ai-detector-low-fpr": "bd9e8d715c10c93399647fee65a1100f9e6e0f54",
     "desklib/ai-text-detector-v1.01": "5fdea974cd4287c61674951ec78803aa274e2fb7",
-    "hyunseoki/ReMoDetect-deberta": "82bd1c9151352cf1f3221d491c63f138bfa319af",
-    "Hello-SimpleAI/chatgpt-detector-roberta": "d2b342c61775d5dd0221808a79983ed3b86ffd86",
-    "Mike0307/ai-text-detector-zh-en": "dacee250b0f45b2aaed394bb20ca36da34f1f2e3",
+    "ShantanuT01/gradient-ai-text-detector": "c2e8b6df87f8a211cbffb713fa9873a0c3a9713f",
     "sloptotal/multilingual-fast-ai-detector-small": "78d023455db804c9a6e04fccbec6a41e259f8350",
 }
 

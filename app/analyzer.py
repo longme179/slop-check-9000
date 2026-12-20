@@ -42,13 +42,9 @@ from app.engine_status import mark_failed, mark_loaded
 from app.engines.base import fast_windows
 from app.engines.binoculars import BinocularsEngine
 from app.engines.burstiness import BurstinessEngine
-from app.engines.classifier_bert_raid import ClassifierBERTRaidEngine
-from app.engines.classifier_chatgpt import ClassifierChatGPTEngine
 from app.engines.classifier_desklib import ClassifierDesklibEngine
-from app.engines.classifier_e5 import ClassifierE5Engine
 from app.engines.classifier_fakespot import ClassifierFakespotEngine
-from app.engines.classifier_openai import ClassifierOpenAIEngine
-from app.engines.classifier_remodetect import ClassifierReMoDetectEngine
+from app.engines.classifier_gradient import ClassifierGradientEngine
 from app.engines.classifier_sloptotal_fast import (
     ClassifierSlopTotalFastEngine,
     is_fast_onnx_available,
@@ -56,16 +52,8 @@ from app.engines.classifier_sloptotal_fast import (
     mark_fast_onnx_ok,
 )
 from app.engines.classifier_superannotate import ClassifierSuperAnnotateEngine
-from app.engines.classifier_tmr import ClassifierTMREngine
-from app.engines.classifier_zh import ClassifierChineseEngine
-from app.engines.cross_perplexity import CrossPerplexityEngine
-from app.engines.diveye import DivEyeEngine
-from app.engines.fast_detectgpt import FastDetectGPTEngine
 from app.engines.formulaic import FormulaicEngine
-from app.engines.gltr import GLTREngine
 from app.engines.linguistic import LinguisticEngine
-from app.engines.log_rank import LogRankEngine
-from app.engines.perplexity import PerplexityEngine
 from app.engines.readability import ReadabilityEngine
 from app.engines.sentiment import SentimentEngine
 from app.engines.structural import StructuralEngine
@@ -111,10 +99,10 @@ _pending_lock = asyncio.Lock()
 
 # --- Shared engine instances (deduplicated across snippet/quick/full lists) ---
 _fast_onnx_engine = ClassifierSlopTotalFastEngine()
-_bert_raid_engine = ClassifierBERTRaidEngine()
-_e5_engine = ClassifierE5Engine()
+_gradient_engine = ClassifierGradientEngine()
+_desklib_engine = ClassifierDesklibEngine()
+_superannotate_engine = ClassifierSuperAnnotateEngine()
 _fakespot_engine = ClassifierFakespotEngine()
-_tmr_engine = ClassifierTMREngine()
 _linguistic_engine = LinguisticEngine()
 _formulaic_engine = FormulaicEngine()
 _structural_engine = StructuralEngine()
@@ -132,61 +120,31 @@ _FAST_INSTANT_ENGINES = [
     ("sentiment", _sentiment_engine),
 ]
 
-# Snippet engines - Fakespot only (sole ML engine with genuine discriminative power)
-# BERT/E5/TMR removed: they detect formality, not AI authorship (gap <10%)
-# Fakespot has AI-vs-human gap of 0.229 — the only reliable signal
+# Snippet engines — fast high-signal classifier
 _snippet_engines = [
-    ("classifier_fakespot", _fakespot_engine),  # 125M params, ~113ms (AI gap=0.229)
-]
-
-# Quick engines - ML classifiers + fast heuristic engines for scoring
-_quick_engines = [
-    ("classifier_bert_raid", _bert_raid_engine),  # 4.4M params, ultra-fast
-    ("classifier_e5", _e5_engine),  # 33M params, RAID #2
-    ("classifier_tmr", _tmr_engine),  # 125M params, 97.3% accuracy
-    ("classifier_fakespot", _fakespot_engine),  # 125M params, high signal
-    ("linguistic", _linguistic_engine),  # Pure regex, <1ms — AI phrase detection
-    ("formulaic", _formulaic_engine),  # Pure regex, <1ms — structural patterns
-]
-
-# Quick engine weights (normalized)
-_quick_weights = {
-    "classifier_bert_raid": 0.15,  # Fast but less accurate
-    "classifier_e5": 0.25,  # Good balance
-    "classifier_tmr": 0.35,  # Best accuracy
-    "classifier_fakespot": 0.25,  # High signal
-}
-
-_engines = [
-    # Tier A — High-accuracy RAID-trained classifiers
-    ("classifier_tmr", _tmr_engine),
-    ("classifier_remodetect", ClassifierReMoDetectEngine()),
-    # Tier B — Zero-shot / model-based methods
-    ("binoculars", BinocularsEngine()),
-    ("fast_detectgpt", FastDetectGPTEngine()),
-    ("perplexity", PerplexityEngine()),
-    ("cross_perplexity", CrossPerplexityEngine()),
-    # Tier C — Other classifiers
     ("classifier_fakespot", _fakespot_engine),
-    ("classifier_e5", _e5_engine),
-    ("classifier_bert_raid", _bert_raid_engine),
-    ("classifier_openai", ClassifierOpenAIEngine()),
-    ("classifier_chatgpt", ClassifierChatGPTEngine()),
-    (
-        "classifier_desklib",
-        ClassifierDesklibEngine(),
-    ),  # DeBERTa-v3, trained on GPT-4/Claude
-    (
-        "classifier_superannotate",
-        ClassifierSuperAnnotateEngine(),
-    ),  # RoBERTa-large, low FPR
-    ("classifier_zh", ClassifierChineseEngine()),  # XLM-R, Chinese text only
-    # Tier D — GPT-2 derived statistics
-    ("gltr", GLTREngine()),
-    ("log_rank", LogRankEngine()),
-    ("diveye", DivEyeEngine()),
+]
+
+# Quick engines — used by /api/quick-score and /api/paragraph-score (Heatmap)
+_quick_engines = [
+    ("classifier_gradient", _gradient_engine),
+    ("classifier_fakespot", _fakespot_engine),
+    ("linguistic", _linguistic_engine),
+    ("formulaic", _formulaic_engine),
+]
+
+# High-signal English core roster (12 engines)
+_engines = [
+    # Tier A — Large modern neural classifiers
+    ("classifier_gradient", _gradient_engine),
+    ("classifier_desklib", _desklib_engine),
+    ("classifier_superannotate", _superannotate_engine),
+    # Tier B — Fast neural classifier
+    ("classifier_fakespot", _fakespot_engine),
+    # Tier C — GPT-2 statistical methods (weighted in English ensemble)
+    ("binoculars", BinocularsEngine()),
     ("burstiness", BurstinessEngine()),
-    # Tier E — Heuristic engines
+    # Tier D — Instant linguistic heuristics
     ("linguistic", _linguistic_engine),
     ("structural", _structural_engine),
     ("vocabulary", _vocabulary_engine),
@@ -202,21 +160,14 @@ _CHEAP_ENGINES = frozenset(
 )
 
 
-# Rough relative CPU cost of the model engines, slowest first within a tier,
-# so the longest job starts first and the tier ends as early as it can.
+# Rough relative cost of the model engines, slowest first within a tier.
 _ENGINE_COST = {
+    "classifier_gradient": 5,
     "classifier_desklib": 5,
     "classifier_superannotate": 4,
-    "classifier_remodetect": 4,
     "binoculars": 3,
-    "fast_detectgpt": 3,
-    "classifier_tmr": 2,
+    "burstiness": 2,
     "classifier_fakespot": 2,
-    "classifier_openai": 2,
-    "classifier_chatgpt": 2,
-    "classifier_zh": 1,
-    "perplexity": 2,
-    "cross_perplexity": 2,
 }
 
 
@@ -1437,9 +1388,9 @@ def compute_gpt2_signals(text: str) -> dict | None:
 
     burstiness_cv = None
     if len(sentences) >= 4:
-        from app.engines.perplexity import _load_model
+        from app.engines.gpt2_cache import _load_gpt2_model
 
-        _, tokenizer = _load_model()
+        _, tokenizer = _load_gpt2_model()
 
         sentence_pps = []
         token_offset = 0

@@ -19,8 +19,8 @@ def test_model_update_inventory_covers_engine_models() -> None:
         for model in pattern.findall(source.read_text(encoding="utf-8"))
     }
     model_ids.add(GPT2_MODEL)
-    cross_perplexity = (engines / "cross_perplexity.py").read_text(encoding="utf-8")
-    model_ids.update(re.findall(r"""["'](distilgpt2)["']""", cross_perplexity))
+    gpt2_cache = (engines / "gpt2_cache.py").read_text(encoding="utf-8")
+    model_ids.update(re.findall(r"""["'](distilgpt2)["']""", gpt2_cache))
 
     spec = importlib.util.spec_from_file_location(
         "check_model_updates", root / "scripts" / "check_model_updates.py"
@@ -50,7 +50,7 @@ def test_every_model_is_pinned_to_a_commit() -> None:
             assert "revision=" in call, (
                 f"{source.name}: from_pretrained without revision="
             )
-    assert calls >= 20
+    assert calls >= 12
 
 
 def _check_module():

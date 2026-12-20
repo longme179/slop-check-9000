@@ -70,9 +70,9 @@ class BurstinessEngine(BaseEngine):
         token_losses = -log_probs.gather(1, actual_tokens.unsqueeze(1)).squeeze()
 
         # Map sentence boundaries to token positions using the tokenizer
-        from app.engines.perplexity import _load_model
+        from app.engines.gpt2_cache import _load_gpt2_model
 
-        _, tokenizer = _load_model()
+        _, tokenizer = _load_gpt2_model()
 
         # Tokenize each sentence to find its length in tokens
         sentence_pps = []

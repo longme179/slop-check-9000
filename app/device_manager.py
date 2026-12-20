@@ -31,17 +31,11 @@ _DTYPE_MAP = {
 
 # Engine modules holding PyTorch model references that can be released on Sleep GPU.
 _PYTORCH_ENGINE_ATTRS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("app.engines.classifier_gradient", ("_model",)),
     ("app.engines.classifier_desklib", ("_model",)),
     ("app.engines.classifier_superannotate", ("_model",)),
-    ("app.engines.classifier_remodetect", ("_model",)),
-    ("app.engines.perplexity", ("_model",)),
-    ("app.engines.cross_perplexity", ("_distil_model",)),
+    ("app.engines.gpt2_cache", ("_gpt2_model", "_distil_model")),
     ("app.engines.classifier_fakespot", ("_model",)),
-    ("app.engines.classifier_tmr", ("_model",)),
-    ("app.engines.classifier_chatgpt", ("_model",)),
-    ("app.engines.classifier_openai", ("_model",)),
-    ("app.engines.classifier_e5", ("_model",)),
-    ("app.engines.classifier_bert_raid", ("_model",)),
 )
 
 

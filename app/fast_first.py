@@ -77,24 +77,10 @@ FAST_KEY = "classifier_sloptotal_fast"
 # The three largest models, the costliest engines of a full analysis: never
 # run without being asked for.
 LARGE_ENGINES = frozenset(
-    {"classifier_desklib", "classifier_remodetect", "classifier_superannotate"}
+    {"classifier_gradient", "classifier_desklib", "classifier_superannotate"}
 )
-# One GPT-2 Medium pass (and one DistilGPT-2 pass) serves all eight, so they
-# run together or not at all.
-GPT2_ENGINES = frozenset(
-    {
-        "binoculars",
-        "burstiness",
-        "cross_perplexity",
-        "diveye",
-        "fast_detectgpt",
-        "gltr",
-        "log_rank",
-        "perplexity",
-    }
-)
-# About a second of CPU between them, whatever the calibration weighs.
-TINY_ENGINES = frozenset({"classifier_bert_raid", "classifier_e5"})
+GPT2_ENGINES = frozenset({"binoculars", "burstiness"})
+TINY_ENGINES: frozenset[str] = frozenset()
 
 # The tag of a fast-first report whose full analysis has run. Kept apart from
 # CALIBRATION_VERSION because the report also carries the fast model's row,

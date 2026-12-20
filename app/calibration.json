@@ -1,35 +1,23 @@
 {
-  "version": "2026-12-08",
-  "source": "tests/eval/slopbench (fit.py, fit_multilingual.py)",
+  "version": "2026-12-20",
+  "source": "tests/eval/slopbench (English 12-engine refit with Gradient DeBERTa)",
   "multilingual": {
     "short_alpha": 82.64,
     "short_ref_words": 150,
     "intercept": 5.8944,
     "weights": {
-      "classifier_bert_raid": 0.0,
       "binoculars": 0.0,
       "burstiness": 0.1098,
-      "classifier_chatgpt": 0.2012,
-      "classifier_zh": 0.3956,
-      "cross_perplexity": 0.0,
       "classifier_desklib": 0.0432,
-      "diveye": 0.0,
-      "classifier_e5": 0.2268,
       "classifier_fakespot": 0.0,
-      "fast_detectgpt": 0.1628,
       "formulaic": 0.0,
-      "gltr": 0.0,
       "linguistic": 0.0156,
-      "log_rank": 0.0,
-      "classifier_openai": 0.014,
-      "perplexity": 0.0,
-      "classifier_remodetect": 0.8915,
       "readability": 0.0,
       "sentiment": 0.0,
       "structural": 0.2197,
       "classifier_superannotate": 0.1836,
-      "classifier_tmr": 0.1799,
-      "vocabulary": 0.0
+      "vocabulary": 0.0,
+      "classifier_gradient": 0.0
     },
     "default_offset": -0.564,
     "languages": {
@@ -92,97 +80,83 @@
     }
   },
   "english": {
-    "intercept": 0.9571,
+    "intercept": 0.4735,
     "weights": {
-      "classifier_bert_raid": 0.0,
-      "binoculars": 0.0951,
-      "burstiness": 0.0074,
-      "classifier_chatgpt": 0.0,
-      "classifier_zh": 0.0,
-      "cross_perplexity": 0.0,
-      "classifier_desklib": 0.3686,
-      "diveye": 0.0,
-      "classifier_e5": 0.0,
-      "classifier_fakespot": 0.2621,
-      "fast_detectgpt": 0.0,
-      "formulaic": 0.1121,
-      "gltr": 0.0,
+      "binoculars": 0.2207,
+      "burstiness": 0.0204,
+      "classifier_desklib": 0.0215,
+      "classifier_fakespot": 0.1082,
+      "formulaic": 0.028,
+      "classifier_gradient": 0.8587,
       "linguistic": 0.0,
-      "log_rank": 0.0,
-      "classifier_openai": 0.0,
-      "perplexity": 0.0,
-      "classifier_remodetect": 0.0,
-      "readability": 0.0991,
+      "readability": 0.1427,
       "sentiment": 0.0,
-      "structural": 0.4081,
-      "classifier_superannotate": 0.1568,
-      "classifier_tmr": 0.0,
+      "structural": 0.1747,
+      "classifier_superannotate": 0.0507,
       "vocabulary": 0.0
     },
-    "length_k": 5.0,
-    "length_neutral": -3.6,
+    "length_k": 30.0,
+    "length_neutral": -0.3,
     "band_knots": [
       [
-        -7.0416,
+        -8.5775,
         0.0
       ],
       [
-        -1.0416,
+        -2.5775,
         30.0
       ],
       [
-        0.2894,
+        -0.9368,
         45.0
       ],
       [
-        1.1572,
+        0.194,
         55.0
       ],
       [
-        2.1993,
+        1.6827,
         80.0
       ],
       [
-        6.1993,
+        5.6827,
         100.0
       ]
     ]
   },
   "quick": {
-    "intercept": -0.5795,
+    "intercept": -1.0539,
     "weights": {
-      "classifier_fakespot": 0.5705,
-      "classifier_tmr": 0.0225,
-      "classifier_bert_raid": 0.0,
-      "classifier_e5": 0.0,
-      "linguistic": 0.1145,
-      "formulaic": 0.1132
+      "classifier_gradient": 0.8843,
+      "classifier_fakespot": 0.1532,
+      "linguistic": 0.0,
+      "formulaic": 0.0441
     },
     "length_k": 30.0,
-    "length_neutral": -1.9,
+    "length_neutral": -1.0,
     "band_knots": [
       [
-        -6.776,
+        -8.5257,
         0.0
       ],
       [
-        -0.776,
+        -2.5257,
         30.0
       ],
       [
-        0.3466,
+        -1.0978,
         45.0
       ],
       [
-        0.8174,
+        -0.0063,
         55.0
       ],
       [
-        1.1213,
+        1.6415,
         80.0
       ],
       [
-        5.1213,
+        5.6415,
         100.0
       ]
     ]

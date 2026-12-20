@@ -31,7 +31,7 @@ CONFIDENT = (15.0, 80.0)
 # Engines that only score one language. On any other language their score is
 # ignored (counted as 0.5, which adds nothing), so they never move the score of
 # a text they were not run on and the report never waits for them.
-LANGUAGE_ONLY = {"classifier_zh": "zh"}
+LANGUAGE_ONLY: dict[str, str] = {}
 
 
 def _applies(key: str, lang: str) -> bool:

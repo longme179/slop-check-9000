@@ -163,7 +163,7 @@ async def _retention_loop():
 
 
 _preload_active = False
-_preload_total = 11
+_preload_total = 6
 
 
 def get_preload_state() -> dict:
@@ -191,51 +191,37 @@ def _preload_models():
     def _preload():
         global _preload_active, _preload_total
         try:
-            # Heavy / high-weight models load first so they claim GPU VRAM before
-            # smaller classifiers that run quickly on CPU if VRAM reserve is tight.
+            # Heavy / high-weight English models load first so they claim GPU VRAM
+            # before smaller classifiers.
             loaders = [
+                ("Gradient DeBERTa", "app.engines.classifier_gradient", "_load_model"),
                 ("Desklib DeBERTa", "app.engines.classifier_desklib", "_load_model"),
                 (
                     "SuperAnnotate RoBERTa",
                     "app.engines.classifier_superannotate",
                     "_load_model",
                 ),
-                (
-                    "ReMoDetect DeBERTa",
-                    "app.engines.classifier_remodetect",
-                    "_load_model",
-                ),
-                ("GPT-2 Medium", "app.engines.perplexity", "_load_model"),
-                ("DistilGPT-2", "app.engines.cross_perplexity", "_load_distil_model"),
+                ("GPT-2 Medium", "app.engines.gpt2_cache", "_load_gpt2_model"),
+                ("DistilGPT-2", "app.engines.gpt2_cache", "_load_distil_model"),
                 ("Fakespot RoBERTa", "app.engines.classifier_fakespot", "_init_pool"),
-                ("TMR RoBERTa", "app.engines.classifier_tmr", "_init_pool"),
-                ("ChatGPT detector", "app.engines.classifier_chatgpt", "_load_model"),
-                ("OpenAI detector", "app.engines.classifier_openai", "_load_model"),
-                ("E5-Small LoRA", "app.engines.classifier_e5", "_init_pool"),
-                ("BERT-tiny RAID", "app.engines.classifier_bert_raid", "_init_pool"),
             ]
-            skip_zh = any(
-                os.getenv(k, "").strip().lower() in {"1", "true", "yes"}
-                for k in ("SLOPTOTAL_DISABLE_ZH", "SLOPTOTAL_LAZY_ZH")
-            )
-            if skip_zh:
-                log.info("Skipping Chinese XLM-R preload (disabled/lazy)")
-            else:
-                loaders.append(
-                    ("Chinese XLM-R", "app.engines.classifier_zh", "_load_model")
-                )
             _preload_total = len(loaders)
 
             import importlib
 
             for name, module_path, func_name in loaders:
+                status_key = (
+                    f"{module_path.rsplit('.', 1)[1]}:{func_name}"
+                    if module_path.endswith("gpt2_cache")
+                    else module_path.rsplit(".", 1)[1]
+                )
                 try:
                     mod = importlib.import_module(module_path)
                     getattr(mod, func_name)()
-                    mark_loaded(module_path.rsplit(".", 1)[1])
+                    mark_loaded(status_key)
                     log.info(f"Preloaded {name}")
                 except Exception as e:
-                    mark_failed(module_path.rsplit(".", 1)[1], e)
+                    mark_failed(status_key, e)
                     log.warning(f"{name} preload failed: {e}")
 
             log.info("Model preloading complete — engines ready")

@@ -12,7 +12,7 @@ from app.engines.base import (
 from app.model_pool import LOAD_LOCK as _load_lock
 from app.schemas import EngineResult, score_to_engine_verdict
 
-_MODEL_NAME = "hyunseoki/ReMoDetect-deberta"
+_MODEL_NAME = "ShantanuT01/gradient-ai-text-detector"
 _REVISION = MODEL_REVISIONS[_MODEL_NAME]
 _model = None
 _tokenizer = None
@@ -30,9 +30,7 @@ def _load_model():
                 model = AutoModelForSequenceClassification.from_pretrained(
                     _MODEL_NAME, revision=_REVISION
                 )
-                place_model(model, "ReMoDetect")
-                # Publish the model last: readers test it, so the tokenizer must
-                # already be set and the model already in eval mode when they see it.
+                place_model(model, "Gradient DeBERTa")
                 _model = model
     return _model, _tokenizer
 
@@ -41,34 +39,29 @@ def _score_chunk(text: str, model, tokenizer) -> float:
     device = next(model.parameters()).device
     inputs = tokenizer(text, return_tensors="pt", truncation=True, max_length=512)
     inputs = {k: v.to(device) for k, v in inputs.items()}
-    with gpu_inference_guard(device), torch.no_grad():
+    with gpu_inference_guard(device), torch.inference_mode():
         logits = model(**inputs).logits.float()
-
-    # ReMoDetect is a single-output regression model (num_labels=1)
-    # Higher reward score → more likely RLHF-aligned AI text
     if logits.shape[-1] == 1:
         return torch.sigmoid(logits[0, 0]).item()
-    else:
-        probs = torch.softmax(logits, dim=-1)[0]
-        return probs[-1].item()
+    return torch.softmax(logits, dim=-1)[0, 1].item()
 
 
-class ClassifierReMoDetectEngine(BaseEngine):
+class ClassifierGradientEngine(BaseEngine):
     @property
     def name(self) -> str:
-        return "ReMoDetect"
+        return "Gradient DeBERTa"
 
     @property
     def description(self) -> str:
-        return "Reward-model detector targeting RLHF-aligned LLMs (GPT-4, Claude, Llama-chat)"
+        return "DeBERTa-v3-large (435M, MIT) trained on DACTYL/LLMTrace/MAGA — 0.998 AUC, low false-positive rate"
 
     @property
     def code(self) -> str:
-        return "RM"
+        return "GR"
 
     @property
     def url(self) -> str:
-        return "https://huggingface.co/hyunseoki/ReMoDetect-deberta"
+        return "https://huggingface.co/ShantanuT01/gradient-ai-text-detector"
 
     def analyze(self, text: str) -> EngineResult:
         try:
@@ -95,6 +88,6 @@ class ClassifierReMoDetectEngine(BaseEngine):
             engine_name=self.name,
             score=round(min(max(score, 0.0), 1.0), 3),
             verdict=score_to_engine_verdict(score),
-            details=f"AI probability: {score:.1%} (RLHF reward-model detector)",
+            details=f"AI probability: {score:.1%} (Gradient DeBERTa-v3-large)",
             description=self.description,
         )
