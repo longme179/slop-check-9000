@@ -10,6 +10,7 @@ from app.engines.base import (
     score_in_windows,
 )
 from app.model_pool import LOAD_LOCK as _load_lock
+from app.model_pool import load_pretrained
 from app.schemas import EngineResult, score_to_engine_verdict
 
 _MODEL_NAME = "ShantanuT01/gradient-ai-text-detector"
@@ -24,11 +25,11 @@ def _load_model():
     if _model is None:
         with _load_lock:
             if _model is None:
-                _tokenizer = AutoTokenizer.from_pretrained(
-                    _MODEL_NAME, revision=_REVISION
+                _tokenizer = load_pretrained(
+                    AutoTokenizer, _MODEL_NAME, revision=_REVISION
                 )
-                model = AutoModelForSequenceClassification.from_pretrained(
-                    _MODEL_NAME, revision=_REVISION
+                model = load_pretrained(
+                    AutoModelForSequenceClassification, _MODEL_NAME, revision=_REVISION
                 )
                 place_model(model, "Gradient DeBERTa")
                 _model = model

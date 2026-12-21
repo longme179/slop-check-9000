@@ -47,6 +47,7 @@ from app.database import (
     purge_expired_reports,
     purge_invalid_cached_reports,
 )
+from app.device_manager import get_active_gpu_language
 from app.direct_quota import DirectQuotaMiddleware
 from app.engine_status import get_health_summary, mark_failed, mark_loaded
 from app.queue_manager import QueueManager
@@ -68,7 +69,7 @@ log = logging.getLogger("sloptotal")
 async def lifespan(app: FastAPI):
     """Application lifespan handler for startup and shutdown."""
     print(format_banner(_hw, _profile, _config))
-    log.info(f"Starting SlopTotal (profile={_profile}, device={get_device()})...")
+    log.info(f"Starting Slop-Check 9000 (profile={_profile}, device={get_device()})...")
     write_pid_file()
     await init_database()
     purged = await purge_invalid_cached_reports()
@@ -96,16 +97,16 @@ async def lifespan(app: FastAPI):
     app.state.queue_manager = queue_manager
     fast_first.attach(queue_manager)
 
-    log.info("SlopTotal started")
+    log.info("Slop-Check 9000 started")
     yield
-    log.info("Shutting down SlopTotal...")
+    log.info("Shutting down Slop-Check 9000...")
     cancel_preload()
     retention_task.cancel()
     await queue_manager.stop()
     fast_first.shutdown()
     shutdown_analyzer()
     cleanup_pid_file()
-    log.info("SlopTotal shutdown complete")
+    log.info("Slop-Check 9000 shutdown complete")
 
 
 app = FastAPI(
@@ -233,6 +234,7 @@ import threading as _threading
 _preload_active = False
 _preload_done = 0
 _preload_total = 6
+_preload_current: str | None = None
 _preload_cancel = _threading.Event()
 
 
@@ -274,6 +276,7 @@ def get_preload_state() -> dict:
         "active": _preload_active,
         "done": _preload_done,
         "total": _preload_total,
+        "current": _preload_current,
     }
 
 
@@ -287,60 +290,112 @@ def trigger_preload() -> bool:
 
 def _preload_models():
     """Preload ML models in background thread."""
-    global _preload_active, _preload_done, _preload_total
+    global _preload_active, _preload_done, _preload_total, _preload_current
     if _preload_active:
         return
     _preload_cancel.clear()
     _preload_active = True
     _preload_done = 0
+    _preload_current = None
 
     def _preload():
-        global _preload_active, _preload_done, _preload_total
+        global _preload_active, _preload_done, _preload_total, _preload_current
         try:
-            # Preload the 6 core loaders (~4.2 GB GPU VRAM + 0 MB VRAM ONNX CPU).
-            # PhoBERT-large VI and FAID-v1 stay lazy and swap with Voi+Vanguard on Vietnamese scans.
+            # Shared EN+VI core loads first (~2.9 GB VRAM + 0 MB ONNX CPU).
+            # EN-only loaders run last and are skipped if a Vietnamese scan already claimed GPU.
+            slm_keys = ("modern_binoculars", "fast_detectgpt", "lastde")
             loaders = [
-                ("Voi UltraBERT-380M", "app.engines.classifier_voi", "_load_model"),
-                ("Gradient DeBERTa", "app.engines.classifier_gradient", "_load_model"),
-                ("Vanguard ModernBERT", "app.engines.classifier_vanguard", "_load_model"),
-                ("Multilingual mmBERT", "app.engines.classifier_mmbert", "_load_model"),
-                ("Qwen2.5-0.5B Observer", "app.engines.slm_cache", "_load_obs_model"),
+                (
+                    "Gradient DeBERTa",
+                    "Gradient",
+                    "app.engines.classifier_gradient",
+                    "_load_model",
+                    None,
+                    ("classifier_gradient",),
+                ),
+                (
+                    "Multilingual mmBERT",
+                    "mmBERT",
+                    "app.engines.classifier_mmbert",
+                    "_load_model",
+                    None,
+                    ("classifier_mmbert",),
+                ),
+                (
+                    "Qwen2.5-0.5B Observer",
+                    "Qwen2.5 obs",
+                    "app.engines.slm_cache",
+                    "_load_obs_model",
+                    None,
+                    (),
+                ),
                 (
                     "Qwen2.5-0.5B-Instruct Performer",
+                    "Qwen2.5 perf",
                     "app.engines.slm_cache",
                     "_load_perf_model",
+                    None,
+                    slm_keys,
+                ),
+                (
+                    "Voi UltraBERT-380M",
+                    "Voi 380M",
+                    "app.engines.classifier_voi",
+                    "_load_model",
+                    "en",
+                    ("classifier_voi",),
+                ),
+                (
+                    "Vanguard ModernBERT",
+                    "Vanguard",
+                    "app.engines.classifier_vanguard",
+                    "_load_model",
+                    "en",
+                    ("classifier_vanguard",),
                 ),
             ]
             _preload_total = len(loaders)
 
             import importlib
 
-            for name, module_path, func_name in loaders:
+            slm_obs_failed = False
+            for name, short_name, module_path, func_name, lang_group, status_keys in loaders:
                 if _preload_cancel.is_set():
                     log.info("Model preloading cancelled")
                     break
-                status_key = (
-                    f"{module_path.rsplit('.', 1)[1]}:{func_name}"
-                    if module_path.endswith("slm_cache")
-                    else module_path.rsplit(".", 1)[1]
-                )
+                if lang_group == "en" and get_active_gpu_language() == "vi":
+                    log.info(
+                        f"Skipping {name} preload — Vietnamese models are active on GPU"
+                    )
+                    _preload_done += 1
+                    continue
+                _preload_current = short_name
                 try:
                     mod = importlib.import_module(module_path)
                     getattr(mod, func_name)()
                     if _preload_cancel.is_set():
                         log.info("Model preloading cancelled during load")
                         break
-                    mark_loaded(status_key)
+                    if not (func_name == "_load_perf_model" and slm_obs_failed):
+                        for key in status_keys:
+                            mark_loaded(key)
                     _preload_done += 1
                     log.info(f"Preloaded {name}")
                 except Exception as e:
-                    mark_failed(status_key, e)
+                    if func_name == "_load_obs_model":
+                        slm_obs_failed = True
+                        for key in slm_keys:
+                            mark_failed(key, e)
+                    else:
+                        for key in status_keys:
+                            mark_failed(key, e)
                     _preload_done += 1
                     log.warning(f"{name} preload failed: {e}")
 
             if not _preload_cancel.is_set():
                 log.info("Model preloading complete — engines ready")
         finally:
+            _preload_current = None
             _preload_active = False
 
     _threading.Thread(target=_preload, daemon=True).start()

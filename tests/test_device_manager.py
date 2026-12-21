@@ -94,3 +94,53 @@ def test_gpu_for_language_is_noop_on_cpu(monkeypatch):
     device_manager.prepare_language_gpu("vi")
 
 
+def test_request_and_reset_active_gpu_language(monkeypatch):
+    monkeypatch.setattr(device_manager, "get_device", lambda: "cuda")
+    monkeypatch.setattr(device_manager, "_gpu_sleeping", False)
+    monkeypatch.setattr(device_manager, "_active_gpu_lang", None)
+
+    device_manager.request_language_gpu("vi")
+    assert device_manager.get_active_gpu_language() == "vi"
+
+    device_manager.request_language_gpu("en")
+    assert device_manager.get_active_gpu_language() == "en"
+
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    res = device_manager.unload_all_models()
+    assert res["active_lang"] is None
+    assert device_manager.get_active_gpu_language() is None
+
+
+def test_load_pretrained_prefers_local_cache_then_falls_back():
+    from app.model_pool import load_pretrained
+
+    calls: list[dict] = []
+
+    class _HitLoader:
+        @staticmethod
+        def from_pretrained(model_id, **kwargs):
+            calls.append({"model_id": model_id, **kwargs})
+            return "cached-model"
+
+    assert load_pretrained(_HitLoader, "org/model", revision="abc123") == "cached-model"
+    assert calls == [{"model_id": "org/model", "revision": "abc123", "local_files_only": True}]
+
+    calls.clear()
+
+    class _MissLoader:
+        @staticmethod
+        def from_pretrained(model_id, **kwargs):
+            calls.append({"model_id": model_id, **kwargs})
+            if kwargs.get("local_files_only"):
+                raise OSError("not in local cache")
+            return "downloaded-model"
+
+    assert (
+        load_pretrained(_MissLoader, "org/new", revision="def456") == "downloaded-model"
+    )
+    assert calls == [
+        {"model_id": "org/new", "revision": "def456", "local_files_only": True},
+        {"model_id": "org/new", "revision": "def456"},
+    ]
+
+

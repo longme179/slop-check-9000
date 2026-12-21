@@ -46,6 +46,7 @@
     window.nbUI = { openModal, closeModal, toast };
 
     // Local desktop GPU / VRAM HUD + Sleep/Wake GPU + Full Shutdown control
+    const hudEl = document.getElementById("gpu-hud");
     const hudText = document.getElementById("gpu-hud-text");
     const hudFill = document.getElementById("gpu-hud-fill");
     const sleepBtn = document.getElementById("gpu-sleep-btn");
@@ -62,16 +63,27 @@
             const total = d.vram_total_mb || 0;
             const used = d.vram_used_mb || 0;
             const pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
+            const langTag = d.active_lang ? ` · ${String(d.active_lang).toUpperCase()}` : "";
 
             if (d.preloading) {
                 const loaded = typeof d.preload_done === "number" ? d.preload_done : Math.min(d.engines_loaded, d.preload_total);
-                hudText.textContent = `Nạp ${loaded}/${d.preload_total} · ${(used / 1024).toFixed(1)}G`;
+                const cur = d.preload_current ? ` · ${d.preload_current}` : "";
+                hudText.textContent = `Nạp ${loaded}/${d.preload_total}${cur}`;
             } else if (sleeping) {
                 hudText.textContent = `GPU ngủ · ${(used / 1024).toFixed(2)}G`;
             } else if (d.device === "cuda" && total > 0) {
-                hudText.textContent = `VRAM ${(used / 1024).toFixed(1)}/${(total / 1024).toFixed(1)}G`;
+                hudText.textContent = `VRAM ${(used / 1024).toFixed(1)}/${(total / 1024).toFixed(1)}G${langTag}`;
             } else {
                 hudText.textContent = `CPU · ${d.engines_loaded} model`;
+            }
+
+            if (hudEl) {
+                const parts = [];
+                if (d.gpu_name) parts.push(`${d.gpu_name} (${d.dtype})`);
+                if (total > 0) parts.push(`VRAM ${used}/${total} MiB (trống ${d.vram_free_mb || 0} MiB)`);
+                if (d.active_lang) parts.push(`Nhóm GPU: ${String(d.active_lang).toUpperCase()}`);
+                parts.push(`Engine đã sẵn sàng: ${d.engines_loaded}`);
+                hudEl.title = parts.join(" · ");
             }
 
             hudFill.style.width = `${pct}%`;
@@ -90,13 +102,18 @@
                 const d = await resp.json();
                 renderStatus(d);
                 clearTimeout(pollTimer);
-                pollTimer = setTimeout(pollStatus, d.preloading ? 2000 : 12000);
+                pollTimer = setTimeout(pollStatus, d.preloading ? 1200 : 12000);
             } catch {
                 if (stopped) return;
                 clearTimeout(pollTimer);
                 pollTimer = setTimeout(pollStatus, 15000);
             }
         }
+
+        window.nbUI.refreshHud = pollStatus;
+        document.addEventListener("visibilitychange", () => {
+            if (!document.hidden && !stopped) pollStatus();
+        });
 
         sleepBtn.addEventListener("click", async () => {
             sleepBtn.disabled = true;

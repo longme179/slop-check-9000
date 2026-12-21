@@ -275,6 +275,9 @@
                 if (highlightStatus) {
                     highlightStatus.textContent = (err && err.message) || "Không thể chấm điểm từng câu cho văn bản này.";
                 }
+            })
+            .finally(function () {
+                if (window.nbUI && window.nbUI.refreshHud) window.nbUI.refreshHud();
             });
     }
 
@@ -339,6 +342,7 @@
         var statusPill = document.getElementById("status-pill");
         if (statusPill) statusPill.classList.add("nb-badge--clean");
         if (report) setScore(report.overall_score, report.engines_flagged, true);
+        if (window.nbUI && window.nbUI.refreshHud) window.nbUI.refreshHud();
         runSentenceHighlight();
     }
 
@@ -480,6 +484,7 @@
             })
             .finally(function () {
                 heatmapBtn.disabled = false;
+                if (window.nbUI && window.nbUI.refreshHud) window.nbUI.refreshHud();
             });
     }
 

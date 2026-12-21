@@ -19,6 +19,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 from app.config import MODEL_REVISIONS
 from app.device_manager import gpu_inference_guard, place_model
 from app.model_pool import LOAD_LOCK as _load_lock
+from app.model_pool import load_pretrained
 
 _BASE_NAME = "Qwen/Qwen2.5-0.5B"
 _MODEL_NAME = "Qwen/Qwen2.5-0.5B-Instruct"
@@ -42,11 +43,11 @@ def _load_obs_model():
         with _load_lock:
             if _obs_model is None:
                 if _tokenizer is None:
-                    _tokenizer = AutoTokenizer.from_pretrained(
-                        _MODEL_NAME, revision=_PERF_REVISION
+                    _tokenizer = load_pretrained(
+                        AutoTokenizer, _MODEL_NAME, revision=_PERF_REVISION
                     )
-                model = AutoModelForCausalLM.from_pretrained(
-                    _BASE_NAME, revision=_OBS_REVISION
+                model = load_pretrained(
+                    AutoModelForCausalLM, _BASE_NAME, revision=_OBS_REVISION
                 )
                 place_model(model, "Qwen2.5-0.5B Observer")
                 _obs_model = model
@@ -59,11 +60,11 @@ def _load_perf_model():
         with _load_lock:
             if _perf_model is None:
                 if _tokenizer is None:
-                    _tokenizer = AutoTokenizer.from_pretrained(
-                        _MODEL_NAME, revision=_PERF_REVISION
+                    _tokenizer = load_pretrained(
+                        AutoTokenizer, _MODEL_NAME, revision=_PERF_REVISION
                     )
-                model = AutoModelForCausalLM.from_pretrained(
-                    _MODEL_NAME, revision=_PERF_REVISION
+                model = load_pretrained(
+                    AutoModelForCausalLM, _MODEL_NAME, revision=_PERF_REVISION
                 )
                 place_model(model, "Qwen2.5-0.5B-Instruct Performer")
                 _perf_model = model

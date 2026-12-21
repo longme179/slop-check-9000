@@ -17,6 +17,23 @@ log = logging.getLogger("sloptotal.model_pool")
 LOAD_LOCK = threading.RLock()
 
 
+def load_pretrained(loader_cls, model_id: str, *, revision: str, **kwargs):
+    """Load a pinned HuggingFace artifact from local cache first, avoiding network calls.
+
+    Falls back to downloading from HuggingFace Hub only when the pinned revision
+    is not yet present locally (OSError / LocalEntryNotFoundError).
+    """
+    try:
+        return loader_cls.from_pretrained(
+            model_id, revision=revision, local_files_only=True, **kwargs
+        )
+    except OSError:
+        log.info(
+            f"Local cache miss for {model_id}@{revision[:10]} — downloading from HuggingFace Hub"
+        )
+        return loader_cls.from_pretrained(model_id, revision=revision, **kwargs)
+
+
 class ModelPool:
     """A fixed-size pool of (model, tokenizer) pairs backed by queue.Queue.
 

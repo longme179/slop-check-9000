@@ -52,6 +52,7 @@ async def local_status():
         "engines_failed": summary["failed"],
         "preload_done": preload["done"],
         "preload_total": preload["total"],
+        "preload_current": preload["current"],
         "preloading": preload["active"],
     }
 

@@ -20,6 +20,7 @@ _GPU_INFERENCE_LOCK = threading.Lock()
 _DEFAULT_RESERVE_MB = 1024
 _LOW_VRAM_THRESHOLD_GB = 10.0
 _gpu_sleeping = False
+_active_gpu_lang: str | None = None
 
 _DTYPE_MAP = {
     "bfloat16": torch.bfloat16,
@@ -146,21 +147,59 @@ def _offload_other_language_unlocked(lang: str) -> int:
     return moved
 
 
+def request_language_gpu(lang: str) -> None:
+    """Record which language-specific GPU group is being requested (lock-free).
+
+    Called before acquiring LOAD_LOCK so background preloading immediately knows
+    a Vietnamese scan has claimed the GPU and skips EN-only preloads.
+    """
+    global _active_gpu_lang
+    if get_device() != "cuda" or lang not in _LANG_GPU_GROUPS:
+        return
+    _active_gpu_lang = lang
+
+
+def get_active_gpu_language() -> str | None:
+    """Return 'en', 'vi', or None for the language-specific models on CUDA."""
+    if get_device() != "cuda" or _gpu_sleeping:
+        return None
+    if _active_gpu_lang is not None:
+        return _active_gpu_lang
+    if not torch.cuda.is_available():
+        return None
+    for lang, modules in _LANG_GPU_GROUPS.items():
+        for module_path in modules:
+            mod = sys.modules.get(module_path)
+            model = getattr(mod, "_model", None) if mod is not None else None
+            if model is None or not hasattr(model, "parameters"):
+                continue
+            try:
+                if next(model.parameters()).device.type == "cuda":
+                    return lang
+            except Exception:
+                continue
+    return None
+
+
 def prepare_language_gpu(lang: str) -> None:
     """Free opposite-language GPU models before loading a language-specific model."""
+    global _active_gpu_lang
     if get_device() != "cuda" or not torch.cuda.is_available():
         return
     with _GPU_INFERENCE_LOCK:
+        _active_gpu_lang = lang
         _offload_other_language_unlocked(lang)
 
 
 @contextmanager
 def gpu_for_language(model, lang: str, name: str = "model"):
     """Acquire the GPU guard and ensure a language-swappable model is back on CUDA."""
+    global _active_gpu_lang
     if get_device() != "cuda" or not hasattr(model, "parameters"):
         yield next(model.parameters()).device if hasattr(model, "parameters") else "cpu"
         return
     with _GPU_INFERENCE_LOCK:
+        _active_gpu_lang = lang
         if next(model.parameters()).device.type != "cuda":
             _offload_other_language_unlocked(lang)
             place_model(model, name)
@@ -187,6 +226,7 @@ def get_vram_status() -> dict:
         "vram_free_mb": 0,
         "vram_total_mb": 0,
         "sleeping": _gpu_sleeping,
+        "active_lang": get_active_gpu_language(),
     }
     if torch.cuda.is_available():
         try:
@@ -206,7 +246,7 @@ def unload_all_models() -> dict:
 
     Models reload automatically from local disk cache on the next scan or warmup.
     """
-    global _gpu_sleeping
+    global _gpu_sleeping, _active_gpu_lang
     unloaded = 0
     with LOAD_LOCK, _GPU_INFERENCE_LOCK:
         try:
@@ -243,6 +283,7 @@ def unload_all_models() -> dict:
             except Exception:
                 pass
         _gpu_sleeping = True
+        _active_gpu_lang = None
 
     log.info(f"Sleep GPU complete: unloaded {unloaded} model(s)")
     return {"unloaded": unloaded, **get_vram_status()}

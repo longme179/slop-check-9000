@@ -4,7 +4,12 @@ import torch
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 from app.config import MODEL_REVISIONS
-from app.device_manager import gpu_for_language, place_model, prepare_language_gpu
+from app.device_manager import (
+    gpu_for_language,
+    place_model,
+    prepare_language_gpu,
+    request_language_gpu,
+)
 from app.engines.base import (
     LARGE_MODEL_MAX_WINDOWS,
     BaseEngine,
@@ -13,6 +18,7 @@ from app.engines.base import (
 )
 from app.language import detect_language
 from app.model_pool import LOAD_LOCK as _load_lock
+from app.model_pool import load_pretrained
 from app.schemas import EngineResult, score_to_engine_verdict
 
 _MODEL_NAME = "VoightKampffLabs/voi-slop-detect-380M"
@@ -32,14 +38,15 @@ def _preprocess(text: str) -> str:
 def _load_model():
     global _model, _tokenizer
     if _model is None:
+        request_language_gpu("en")
         with _load_lock:
             if _model is None:
                 prepare_language_gpu("en")
-                _tokenizer = AutoTokenizer.from_pretrained(
-                    _MODEL_NAME, revision=_REVISION
+                _tokenizer = load_pretrained(
+                    AutoTokenizer, _MODEL_NAME, revision=_REVISION
                 )
-                model = AutoModelForSequenceClassification.from_pretrained(
-                    _MODEL_NAME, revision=_REVISION
+                model = load_pretrained(
+                    AutoModelForSequenceClassification, _MODEL_NAME, revision=_REVISION
                 )
                 place_model(model, "Voi UltraBERT-380M")
                 _model = model

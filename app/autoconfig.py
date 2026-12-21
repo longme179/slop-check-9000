@@ -180,7 +180,7 @@ def format_banner(hw: dict, profile: str, config: dict) -> str:
     lines = [
         "",
         "  ┌─────────────────────────────────────────────┐",
-        "  │          SlopTotal — Self-Hosted             │",
+        "  │         Slop-Check 9000 — Local             │",
         "  └─────────────────────────────────────────────┘",
         "",
         "  Hardware:",

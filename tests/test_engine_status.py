@@ -47,18 +47,18 @@ def preload(monkeypatch):
     return run
 
 
-def test_preload_marks_every_preloaded_engine_by_its_real_key(preload):
+def test_preload_marks_every_preloaded_engine_by_its_real_key(preload, monkeypatch):
+    monkeypatch.setattr(main, "get_active_gpu_language", lambda: None)
     status = preload()
     engine_keys = {key for key, _, _ in get_engine_list()}
 
-    assert len(status) == 6
-    assert all(
-        (key in engine_keys or key.startswith("slm_cache:")) for key in status
-    )
+    assert len(status) == 7
+    assert set(status).issubset(engine_keys)
     assert all(state["state"] == "loaded" for state in status.values())
 
 
-def test_a_failing_loader_is_reported_and_does_not_stop_the_others(preload):
+def test_a_failing_loader_is_reported_and_does_not_stop_the_others(preload, monkeypatch):
+    monkeypatch.setattr(main, "get_active_gpu_language", lambda: None)
     status = preload(failing="classifier_vanguard")
 
     assert status["classifier_vanguard"] == {
@@ -66,6 +66,19 @@ def test_a_failing_loader_is_reported_and_does_not_stop_the_others(preload):
         "error": "download failed",
     }
     assert get_health_summary() == {
-        "loaded": 5,
+        "loaded": 6,
         "failed": ["classifier_vanguard"],
     }
+
+
+def test_preload_skips_en_only_loaders_when_vi_claimed_gpu(preload, monkeypatch):
+    monkeypatch.setattr(main, "get_active_gpu_language", lambda: "vi")
+    status = preload()
+    engine_keys = {key for key, _, _ in get_engine_list()}
+
+    assert set(status).issubset(engine_keys)
+    assert "classifier_voi" not in status
+    assert "classifier_vanguard" not in status
+    assert {"classifier_gradient", "classifier_mmbert", "modern_binoculars"}.issubset(
+        status
+    )

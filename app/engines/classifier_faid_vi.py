@@ -5,7 +5,12 @@ import torch
 from transformers import AutoModel, AutoTokenizer
 
 from app.config import MODEL_REVISIONS
-from app.device_manager import gpu_for_language, place_model, prepare_language_gpu
+from app.device_manager import (
+    gpu_for_language,
+    place_model,
+    prepare_language_gpu,
+    request_language_gpu,
+)
 from app.engines.base import (
     LARGE_MODEL_MAX_WINDOWS,
     BaseEngine,
@@ -14,6 +19,7 @@ from app.engines.base import (
 )
 from app.language import detect_language
 from app.model_pool import LOAD_LOCK as _load_lock
+from app.model_pool import load_pretrained
 from app.schemas import EngineResult, score_to_engine_verdict
 
 _MODEL_NAME = "ngocminhta/faid-v1"
@@ -39,15 +45,16 @@ def _load_head() -> tuple[torch.Tensor, float]:
 def _load_model():
     global _model, _tokenizer
     if _model is None:
+        request_language_gpu("vi")
         with _load_lock:
             if _model is None:
                 _load_head()
                 prepare_language_gpu("vi")
-                _tokenizer = AutoTokenizer.from_pretrained(
-                    _MODEL_NAME, revision=_REVISION
+                _tokenizer = load_pretrained(
+                    AutoTokenizer, _MODEL_NAME, revision=_REVISION
                 )
-                model = AutoModel.from_pretrained(
-                    _MODEL_NAME, revision=_REVISION
+                model = load_pretrained(
+                    AutoModel, _MODEL_NAME, revision=_REVISION
                 )
                 place_model(model, "FAID-v1 XLM-R VI")
                 _model = model

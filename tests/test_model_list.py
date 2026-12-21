@@ -40,10 +40,12 @@ def test_every_model_is_pinned_to_a_commit() -> None:
     calls = 0
     for source in (root / "app" / "engines").glob("*.py"):
         text = source.read_text(encoding="utf-8")
-        for call in re.findall(r"\.from_pretrained\((.*?)\)\n", text, re.DOTALL):
+        for call in re.findall(
+            r"(?:\.from_pretrained|load_pretrained)\((.*?)\)\n", text, re.DOTALL
+        ):
             calls += 1
             assert "revision=" in call, (
-                f"{source.name}: from_pretrained without revision="
+                f"{source.name}: pretrained load without revision="
             )
         for call in re.findall(r"snapshot_download\((.*?)\)", text, re.DOTALL):
             calls += 1
