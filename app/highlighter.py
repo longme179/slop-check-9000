@@ -29,6 +29,13 @@ from app.engines.formulaic import (
 )
 from app.engines.linguistic import AI_MARKERS, LinguisticEngine
 from app.language import detect_language
+from app.writing_coach import (
+    EXTRA_FILLER_PATTERNS,
+    EXTRA_FLAG_PHRASES,
+    build_writing_coach,
+    enrich_marker,
+    find_structural_flag_spans,
+)
 
 MAX_SENTENCES = 80
 MIN_SENTENCE_WORDS = 5
@@ -47,11 +54,13 @@ _LINGUISTIC_PATTERNS: list[tuple[re.Pattern[str], str, int]] = [
         "marker",
         weight,
     )
-    for phrase, weight in AI_MARKERS
+    for phrase, weight in (*AI_MARKERS, *EXTRA_FLAG_PHRASES)
 ]
 _OPENER_PATTERNS = [re.compile(p, re.IGNORECASE) for p in AI_OPENERS]
 _CLOSER_PATTERNS = [re.compile(p, re.IGNORECASE) for p in AI_CLOSERS]
-_FILLER_PATTERNS = [re.compile(p, re.IGNORECASE) for p in FILLER_PATTERNS]
+_FILLER_PATTERNS = [
+    re.compile(p, re.IGNORECASE) for p in (*FILLER_PATTERNS, *EXTRA_FILLER_PATTERNS)
+]
 
 _gradient_engine = ClassifierGradientEngine()
 _voi_engine = ClassifierVoiEngine()
@@ -209,52 +218,64 @@ def split_sentences_with_offsets(text: str) -> list[dict]:
     return sentences
 
 
-def find_ai_phrase_spans(text: str) -> list[dict]:
-    """Find non-overlapping AI cliché/formulaic phrase spans with exact offsets."""
+def find_ai_phrase_spans(text: str, include_structural: bool = True) -> list[dict]:
+    """Find non-overlapping AI cliché, formulaic, and optional structural flag spans."""
     if not text:
         return []
 
+    # Same-length normalization so curly apostrophes match straight-quote patterns without shifting offsets.
+    match_text = text.replace("\u2019", "'").replace("\u2018", "'")
     candidates: list[tuple[int, int, str, int]] = []
 
     for pat, cat, weight in _LINGUISTIC_PATTERNS:
-        for m in pat.finditer(text):
+        for m in pat.finditer(match_text):
             candidates.append((m.start(), m.end(), cat, weight))
 
     # Openers only at the start of the opening sentence (avoid mid-sentence matches like "trying to").
-    opener_limit = min(len(text), 220)
+    opener_limit = min(len(match_text), 220)
+    stripped = match_text.lstrip()
+    lead = len(match_text) - len(stripped)
     for pat in _OPENER_PATTERNS:
-        m = pat.match(text.lstrip(), 0, opener_limit)
+        m = pat.match(stripped, 0, opener_limit)
         if m:
-            lead = len(text) - len(text.lstrip())
             candidates.append((lead + m.start(), lead + m.end(), "opener", 4))
             break
 
-    closer_start = max(0, len(text) - 400)
+    closer_start = max(0, len(match_text) - 400)
     for pat in _CLOSER_PATTERNS:
-        m = pat.search(text, closer_start, len(text))
+        m = pat.search(match_text, closer_start, len(match_text))
         if m:
             candidates.append((m.start(), m.end(), "closer", 4))
             break
 
     for pat in _FILLER_PATTERNS:
-        for m in pat.finditer(text):
+        for m in pat.finditer(match_text):
             candidates.append((m.start(), m.end(), "filler", 3))
+
+    if include_structural:
+        candidates.extend(find_structural_flag_spans(text))
 
     if not candidates:
         return []
 
     # Sort by higher priority, then longer span, then earlier offset; greedily keep non-overlapping.
     candidates.sort(key=lambda c: (-c[3], -(c[1] - c[0]), c[0]))
-    accepted: list[tuple[int, int, str]] = []
-    for start, end, cat, _ in candidates:
-        if any(not (end <= a_s or start >= a_e) for a_s, a_e, _ in accepted):
+    accepted: list[tuple[int, int, str, int]] = []
+    for start, end, cat, weight in candidates:
+        if any(not (end <= a_s or start >= a_e) for a_s, a_e, _, _ in accepted):
             continue
-        accepted.append((start, end, cat))
+        accepted.append((start, end, cat, weight))
 
     accepted.sort(key=lambda c: c[0])
     return [
-        {"start": s, "end": e, "text": text[s:e], "category": cat}
-        for s, e, cat in accepted
+        {
+            "start": s,
+            "end": e,
+            "text": text[s:e],
+            "category": cat,
+            **enrich_marker(text[s:e], cat, weight),
+        }
+        for s, e, cat, weight in accepted
     ]
 
 
@@ -271,7 +292,11 @@ def _context_window_text(text: str, sentences: list[dict], idx: int) -> str:
     return " ".join(parts)
 
 
-def _highlight_analyze_sync(text: str) -> dict:
+def _highlight_analyze_sync(
+    text: str,
+    overall_score: float | None = None,
+    engine_scores: dict[str, float] | None = None,
+) -> dict:
     start_time = time.perf_counter()
     lang = detect_language(text)
     sentences = split_sentences_with_offsets(text)
@@ -279,11 +304,20 @@ def _highlight_analyze_sync(text: str) -> dict:
         return {
             "language": lang,
             "sentences": [],
+            "flagged_keywords": [],
+            "coaching": {
+                "status": "clean",
+                "language": lang,
+                "priority_sentences": [],
+                "tips": [],
+                "metrics": {},
+            },
             "summary": {
                 "total": 0,
                 "scored": 0,
                 "ai_sentences": 0,
                 "suspicious_sentences": 0,
+                "flagged_phrases": 0,
             },
             "elapsed_ms": 0.0,
         }
@@ -340,6 +374,9 @@ def _highlight_analyze_sync(text: str) -> dict:
                 "end": min(m["end"], s_end) - s_start,
                 "text": text[max(m["start"], s_start) : min(m["end"], s_end)],
                 "category": m["category"],
+                "severity": m["severity"],
+                "reason": m["reason"],
+                "suggestions": m["suggestions"],
             }
             for m in all_markers
             if m["end"] > s_start and m["start"] < s_end
@@ -413,20 +450,37 @@ def _highlight_analyze_sync(text: str) -> dict:
             }
         )
 
+    flagged_keywords, coaching = build_writing_coach(
+        text=text,
+        lang=lang,
+        sentences=results,
+        all_markers=all_markers,
+        overall_score=overall_score,
+        engine_scores=engine_scores,
+    )
     elapsed_ms = round((time.perf_counter() - start_time) * 1000, 1)
     return {
         "language": lang,
         "sentences": results,
+        "flagged_keywords": flagged_keywords,
+        "coaching": coaching,
         "summary": {
             "total": len(results),
             "scored": scored_count,
             "ai_sentences": ai_count,
             "suspicious_sentences": suspicious_count,
+            "flagged_phrases": len(all_markers),
         },
         "elapsed_ms": elapsed_ms,
     }
 
 
-async def highlight_analyze(text: str) -> dict:
+async def highlight_analyze(
+    text: str,
+    overall_score: float | None = None,
+    engine_scores: dict[str, float] | None = None,
+) -> dict:
     """Async wrapper for sentence-level & phrase-level AI highlighting."""
-    return await asyncio.to_thread(_highlight_analyze_sync, text)
+    return await asyncio.to_thread(
+        _highlight_analyze_sync, text, overall_score, engine_scores
+    )

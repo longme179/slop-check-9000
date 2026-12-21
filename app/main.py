@@ -197,8 +197,19 @@ app.add_middleware(
 )
 app.add_middleware(DirectQuotaMiddleware)
 
+def _asset_url(path: str) -> str:
+    """Append file mtime query string so browsers never serve stale CSS/JS after updates."""
+    try:
+        mtime = int((STATIC_DIR / path).stat().st_mtime)
+        return f"/static/{path}?v={mtime}"
+    except OSError:
+        return f"/static/{path}"
+
+
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-app.state.templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+_templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+_templates.env.globals["asset_url"] = _asset_url
+app.state.templates = _templates
 app.state.queue_manager = None  # set in lifespan
 
 # Include routers

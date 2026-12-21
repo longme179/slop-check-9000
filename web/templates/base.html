@@ -8,7 +8,7 @@
     <meta name="theme-color" content="#FACC00">
     <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
     <meta name="robots" content="noindex">
-    <link rel="stylesheet" href="/static/css/neobrutalism.css">
+    <link rel="stylesheet" href="{{ asset_url('css/neobrutalism.css') }}">
 </head>
 <body data-local-mode="{{ '1' if local_mode else '0' }}">
     <div class="nb-page">
@@ -62,7 +62,7 @@
     {% endif %}
 
     <div id="nb-toast" class="nb-toast" role="status" aria-live="polite" hidden></div>
-    <script src="/static/js/nb-shell.js"></script>
+    <script src="{{ asset_url('js/nb-shell.js') }}"></script>
     {% block scripts %}{% endblock %}
 </body>
 </html>

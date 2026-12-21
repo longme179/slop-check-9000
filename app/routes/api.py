@@ -36,6 +36,7 @@ from app.schemas import (
     AnalyzeRequest,
     BatchUrlRequest,
     FeedbackRequest,
+    HighlightRequest,
     SiteScanRequest,
     SnippetBatchRequest,
     UrlScanRequest,
@@ -143,7 +144,7 @@ async def api_paragraph_score(req: AnalyzeRequest):
     tags=["Analysis"],
     summary="Sentence-level & phrase-level AI highlighting",
 )
-async def api_highlight(req: AnalyzeRequest):
+async def api_highlight(req: HighlightRequest):
     """Score sentences with adaptive context windows and return exact highlight spans."""
     from app.highlighter import highlight_analyze
 
@@ -162,7 +163,19 @@ async def api_highlight(req: AnalyzeRequest):
                 {"error": "Provide 'url' or 'text' field."}, status_code=400
             )
 
-        return await highlight_analyze(content)
+        overall_score = None
+        engine_scores = None
+        if req.report_id and len(req.report_id) <= 12 and req.report_id.isalnum():
+            report = await get_report(req.report_id)
+            if report is not None:
+                overall_score = report.overall_score
+                engine_scores = {
+                    r.engine_name: r.score for r in report.engine_results
+                }
+
+        return await highlight_analyze(
+            content, overall_score=overall_score, engine_scores=engine_scores
+        )
     except ValueError as e:
         return JSONResponse({"error": str(e)}, status_code=400)
     except Exception as e:

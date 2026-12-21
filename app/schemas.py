@@ -60,6 +60,10 @@ class AnalyzeRequest(BaseModel):
     }
 
 
+class HighlightRequest(AnalyzeRequest):
+    report_id: str | None = None
+
+
 class AnalysisReport(BaseModel):
     id: str
     source_type: str  # "url" or "text"

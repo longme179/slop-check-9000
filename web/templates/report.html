@@ -33,6 +33,7 @@
             <div class="nb-verdict-row">
                 <span class="nb-badge" id="verdict" hidden></span>
                 <span class="nb-badge nb-badge--blue nb-badge--mono" id="progress-pill">0 / {{ report.engines_total }} engine</span>
+                <span class="nb-badge nb-badge--mono" id="score-delta" hidden></span>
             </div>
 
             <div class="nb-scale" id="scale" style="--score: 0" aria-hidden="true">
@@ -97,6 +98,7 @@
         <div class="nb-tabs__list nb-tabs__list--compact" role="tablist" aria-label="Chế độ xem văn bản">
             <button type="button" class="nb-tab" role="tab" id="tab-view-sentences" aria-controls="view-sentences" aria-selected="true" data-view="sentences">Theo câu</button>
             <button type="button" class="nb-tab" role="tab" id="tab-view-paragraphs" aria-controls="view-paragraphs" aria-selected="false" tabindex="-1" data-view="paragraphs">Theo đoạn</button>
+            <button type="button" class="nb-tab" role="tab" id="tab-view-editor" aria-controls="view-editor" aria-selected="false" tabindex="-1" data-view="editor">Sửa &amp; Quét lại</button>
         </div>
     </div>
 
@@ -107,14 +109,23 @@
                 <span class="nb-hl-swatch"><i class="nb-hl-swatch__box nb-hl-swatch__box--suspicious"></i>45–55 Đáng nghi</span>
                 <span class="nb-hl-swatch"><i class="nb-hl-swatch__box nb-hl-swatch__box--likely"></i>55–80 Khả năng AI</span>
                 <span class="nb-hl-swatch"><i class="nb-hl-swatch__box nb-hl-swatch__box--slop"></i>80–100 AI rõ rệt</span>
+                <span class="nb-hl-swatch"><i class="nb-hl-swatch__box nb-hl-swatch__box--keyword"></i>Từ khóa AI</span>
             </div>
             <div class="nb-hl-controls">
                 <label class="nb-checkbox-label">
                     <input type="checkbox" id="toggle-markers" class="nb-checkbox" checked>
-                    <span>Gạch chân cụm từ AI</span>
+                    <span>Tô nổi từ khóa AI</span>
                 </label>
                 <button type="button" class="nb-btn nb-btn--neutral nb-btn--sm" id="filter-ai-btn" aria-pressed="false">Chỉ nổi bật câu AI</button>
             </div>
+        </div>
+
+        <div class="nb-kw-bar" id="flagged-keywords-bar" hidden>
+            <div class="nb-kw-bar__head">
+                <span class="nb-kw-bar__title" id="flagged-keywords-title">Từ khóa AI bị gắn cờ</span>
+                <button type="button" class="nb-btn nb-btn--main nb-btn--sm" id="jump-editor-btn">Sửa nhanh từ khóa</button>
+            </div>
+            <div class="nb-kw-bar__chips" id="flagged-keywords-chips"></div>
         </div>
 
         <div class="nb-highlight-doc" id="highlight-doc">
@@ -122,7 +133,7 @@
         </div>
 
         <div class="nb-inspector" id="sent-inspector" aria-live="polite">
-            <span class="nb-meta" id="sent-inspector-empty">Di chuột hoặc bấm vào bất kỳ câu nào phía trên để xem điểm AI và chi tiết tín hiệu.</span>
+            <span class="nb-meta" id="sent-inspector-empty">Di chuột hoặc bấm vào bất kỳ câu hay từ khóa tô nổi nào phía trên để xem điểm AI và gợi ý thay thế.</span>
             <div class="nb-inspector__content" id="sent-inspector-body" hidden>
                 <div class="nb-inspector__row">
                     <span class="nb-badge nb-badge--mono" id="insp-idx"></span>
@@ -141,6 +152,57 @@
             <button type="button" class="nb-btn nb-btn--main nb-btn--sm" id="heatmap-btn">Chạy lại Heatmap</button>
         </div>
         <div id="heatmap-list" class="nb-heatmap-list" hidden></div>
+    </div>
+
+    <div id="view-editor" role="tabpanel" aria-labelledby="tab-view-editor" hidden>
+        <div class="nb-editor-kw" id="editor-kw-panel" hidden>
+            <div class="nb-editor-kw__head">
+                <strong id="editor-kw-title">Thay nhanh từ khóa AI</strong>
+                <span class="nb-meta" id="editor-kw-count"></span>
+            </div>
+            <div class="nb-editor-kw__list" id="editor-kw-list"></div>
+        </div>
+        <label for="editor-textarea" class="nb-label" style="margin-bottom: 6px; display: block;">Chỉnh sửa văn bản trực tiếp</label>
+        <textarea id="editor-textarea" class="nb-textarea" rows="10" spellcheck="true">{{ report.text_excerpt }}</textarea>
+        <div class="nb-editor-footer">
+            <div class="nb-editor-meta">
+                <span class="nb-meta" id="editor-word-meta"></span>
+                <span class="nb-hint">Bản chỉnh sửa sẽ được chấm độc lập lại bởi nguyên bộ {{ report.engines_total }} engine (không ưu ái hay giảm nhẹ tiêu chuẩn).</span>
+            </div>
+            <div class="nb-actions">
+                <button type="button" class="nb-btn nb-btn--neutral nb-btn--sm" id="editor-undo-btn" disabled>Hoàn tác</button>
+                <button type="button" class="nb-btn nb-btn--neutral nb-btn--sm" id="editor-reset-btn">Khôi phục gốc</button>
+                <button type="button" class="nb-btn nb-btn--neutral nb-btn--sm" id="editor-copy-btn">Sao chép</button>
+                <button type="button" class="nb-btn nb-btn--main nb-btn--sm" id="editor-rescan-btn">Quét lại để kiểm tra % AI mới</button>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="nb-card nb-section" id="coach-section" aria-labelledby="coach-heading" hidden>
+    <div class="nb-section-head">
+        <div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <h2 class="nb-title" id="coach-heading">Hướng dẫn giảm tỉ lệ % AI</h2>
+                <span class="nb-badge nb-badge--mono" id="coach-status-badge"></span>
+            </div>
+            <p class="nb-subtitle" id="coach-subtitle">Đề xuất riêng theo các tín hiệu thực tế phát hiện trong bài viết này.</p>
+        </div>
+        <button type="button" class="nb-btn nb-btn--main nb-btn--sm" id="coach-open-editor-btn">Sửa &amp; Quét lại</button>
+    </div>
+
+    <div class="nb-coach-clean" id="coach-clean-box" hidden>
+        Văn bản này có giọng văn tự nhiên và gần như không mang dấu hiệu rập khuôn của AI — không cần chỉnh sửa ép buộc.
+    </div>
+
+    <div class="nb-coach-block" id="coach-sentences-block" hidden>
+        <h3 class="nb-coach-block__title">Câu cần ưu tiên viết lại</h3>
+        <div class="nb-coach-sentences" id="coach-sentences"></div>
+    </div>
+
+    <div class="nb-coach-block" id="coach-tips-block" hidden>
+        <h3 class="nb-coach-block__title">Việc nên làm để giảm điểm AI</h3>
+        <div class="nb-coach-tips" id="coach-tips"></div>
     </div>
 </section>
 
@@ -185,4 +247,4 @@
      data-bands="{{ bands|join(',') }}"
      data-verdicts="{{ band_info|map(attribute='label')|join('|') }}"></div>
 {% endblock %}
-{% block scripts %}<script src="/static/js/report.js"></script>{% endblock %}
+{% block scripts %}<script src="{{ asset_url('js/report.js') }}"></script>{% endblock %}
