@@ -57,10 +57,21 @@
             <div class="nb-toolbar" id="form-toolbar">
                 <div class="nb-toolbar__left">
                     <span class="nb-meta" id="tool-meta" aria-live="polite"></span>
-                    <label class="nb-checkbox-label" id="fast-toggle-wrap">
-                        <input type="checkbox" id="fast-mode" class="nb-checkbox">
-                        <span>Quét nhanh (giảm nửa số cửa sổ trên bài dài)</span>
-                    </label>
+                    <div class="nb-toolbar__opts">
+                        <div class="nb-lang-toggle" id="lang-toggle-wrap" role="group" aria-label="Chế độ ngôn ngữ chấm điểm">
+                            <span class="nb-lang-toggle__label">Chế độ chấm:</span>
+                            <div class="nb-lang-toggle__btns">
+                                <button type="button" class="nb-lang-btn" data-lang="auto" aria-pressed="true">Tự động</button>
+                                <button type="button" class="nb-lang-btn" data-lang="en" aria-pressed="false">EN</button>
+                                <button type="button" class="nb-lang-btn" data-lang="vi" aria-pressed="false">VI</button>
+                            </div>
+                            <input type="hidden" name="language" id="lang-input" value="auto">
+                        </div>
+                        <label class="nb-checkbox-label" id="fast-toggle-wrap">
+                            <input type="checkbox" id="fast-mode" class="nb-checkbox">
+                            <span>Quét nhanh (giảm nửa số cửa sổ trên bài dài)</span>
+                        </label>
+                    </div>
                 </div>
                 <div class="nb-actions">
                     <button type="button" class="nb-btn nb-btn--neutral" id="sample-btn">Dùng mẫu thử</button>

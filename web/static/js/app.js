@@ -17,12 +17,41 @@
     var siteInput = document.getElementById("site-input");
     var fastCheckbox = document.getElementById("fast-mode");
     var fastWrap = document.getElementById("fast-toggle-wrap");
+    var langWrap = document.getElementById("lang-toggle-wrap");
+    var langInput = document.getElementById("lang-input");
+    var langBtns = Array.prototype.slice.call(document.querySelectorAll(".nb-lang-btn[data-lang]"));
+    var selectedLang = "auto";
     var toolbar = document.getElementById("form-toolbar");
     var meta = document.getElementById("tool-meta");
     var submit = document.getElementById("submit-btn");
     var sampleBtn = document.getElementById("sample-btn");
     var current = "text";
     var queueAbort = null;
+
+    function setLanguageMode(lang, persist) {
+        selectedLang = (lang === "en" || lang === "vi") ? lang : "auto";
+        if (langInput) langInput.value = selectedLang;
+        langBtns.forEach(function (btn) {
+            btn.setAttribute("aria-pressed", btn.dataset.lang === selectedLang ? "true" : "false");
+        });
+        if (persist) {
+            try { localStorage.setItem("sc9k_lang_mode", selectedLang); } catch (_) {}
+        }
+    }
+
+    if (langBtns.length) {
+        try {
+            var savedLang = localStorage.getItem("sc9k_lang_mode");
+            if (savedLang === "en" || savedLang === "vi" || savedLang === "auto") {
+                setLanguageMode(savedLang, false);
+            }
+        } catch (_) {}
+        langBtns.forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                setLanguageMode(btn.dataset.lang, true);
+            });
+        });
+    }
 
     function selectTab(name, focus) {
         current = name;
@@ -40,6 +69,7 @@
         if (SUBMIT[name]) submit.textContent = SUBMIT[name];
         sampleBtn.hidden = name !== "text";
         if (fastWrap) fastWrap.hidden = name !== "text" && name !== "url";
+        if (langWrap) langWrap.hidden = name !== "text" && name !== "url";
         hideNotice();
         updateMeta();
         if (name === "history") loadHistory();
@@ -151,7 +181,10 @@
         if (current === "document") { fileInput.click(); return; }
         if (current === "site") { runSiteCheck(siteInput.value.trim()); return; }
 
-        var body = { fast: Boolean(fastCheckbox && fastCheckbox.checked) };
+        var body = {
+            fast: Boolean(fastCheckbox && fastCheckbox.checked),
+            language: selectedLang,
+        };
         if (current === "url") {
             var url = urlInput.value.trim();
             if (!/^https?:\/\/\S+\.\S+/.test(url)) {

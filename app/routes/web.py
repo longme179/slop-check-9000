@@ -31,6 +31,7 @@ from app.engines.classifier_sloptotal_fast import (
     FAST_MAX_TOKENS,
     is_fast_onnx_available,
 )
+from app.language import normalize_language_override
 from app.routes.local import _is_local_mode
 from app.schemas import WebAnalyzeRequest
 from app.scraper import extract_text_from_url
@@ -145,21 +146,31 @@ async def index(request: Request):
 
 @router.post("/analyze")
 async def analyze_form(
-    request: Request, url: str = Form(default=""), text: str = Form(default="")
+    request: Request,
+    url: str = Form(default=""),
+    text: str = Form(default=""),
+    language: str = Form(default="auto"),
 ):
     """Handle form submission (no JavaScript): start analysis and redirect to the live report."""
+    lang_override = normalize_language_override(language)
     try:
         if url and url.strip():
             content = await extract_text_from_url(url.strip())
             report_id, is_cached = await start_analysis(
-                content, source_type="url", source=url.strip()
+                content,
+                source_type="url",
+                source=url.strip(),
+                lang_override=lang_override,
             )
         elif text and text.strip():
             content = text.strip()
             if len(content) < 50:
                 return _index(request, "Please provide at least 50 characters of text.")
             report_id, is_cached = await start_analysis(
-                content, source_type="text", source=content[:100]
+                content,
+                source_type="text",
+                source=content[:100],
+                lang_override=lang_override,
             )
         else:
             return _index(
@@ -245,6 +256,8 @@ async def api_web_analyze(request: Request, req: WebAnalyzeRequest):
                 return _answer(body)
             return _answer(body, await fast_first.mode_of(report_id))
 
+        lang_override = normalize_language_override(req.language)
+
         async def _execute_standard(payload):
             rid, cached = await start_analysis(
                 payload["text"],
@@ -253,6 +266,7 @@ async def api_web_analyze(request: Request, req: WebAnalyzeRequest):
                 _queue_managed=True,
                 lane=payload["lane"],
                 fast=payload["fast"],
+                lang_override=payload.get("lang_override"),
             )
             if cached:
                 return {"report_id": rid}
@@ -263,8 +277,12 @@ async def api_web_analyze(request: Request, req: WebAnalyzeRequest):
         ):
             from app.cache import compute_text_hash
 
-            # Fast and full requests for the same text must not share a ticket.
-            text_hash = compute_text_hash(text_val) + (":fast" if fast_flag else "")
+            # Fast, full, and language-override requests must not share a queue ticket.
+            text_hash = (
+                compute_text_hash(text_val)
+                + (":fast" if fast_flag else "")
+                + (f":lang={lang_override}" if lang_override else "")
+            )
             std_lane = lane_for(text_val)
             return await queue_manager.submit(
                 std_lane,
@@ -274,6 +292,7 @@ async def api_web_analyze(request: Request, req: WebAnalyzeRequest):
                     "source": src,
                     "lane": std_lane,
                     "fast": fast_flag,
+                    "lang_override": lang_override,
                 },
                 text_hash,
                 _execute_standard,
@@ -431,7 +450,11 @@ async def api_web_analyze(request: Request, req: WebAnalyzeRequest):
         want_fast = standard_fast = want_fast and req.mode != "auto"
         if not queue_manager:
             report_id, is_cached = await start_analysis(
-                content, source_type=source_type, source=source, fast=standard_fast
+                content,
+                source_type=source_type,
+                source=source,
+                fast=standard_fast,
+                lang_override=lang_override,
             )
             return _answer({"status": "started", "report_id": report_id})
 

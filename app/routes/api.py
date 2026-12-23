@@ -30,7 +30,7 @@ from app.database import (
     save_report_feedback,
 )
 from app.documents import MAX_UPLOAD_BYTES, extract_document_text_isolated
-from app.language import count_words
+from app.language import count_words, normalize_language_override
 from app.page_classifier import classify_page_type
 from app.schemas import (
     AnalyzeRequest,
@@ -130,7 +130,9 @@ async def api_paragraph_score(req: AnalyzeRequest):
                 {"error": "Provide 'url' or 'text' field."}, status_code=400
             )
 
-        result = await paragraph_analyze(content)
+        result = await paragraph_analyze(
+            content, lang_override=normalize_language_override(req.language)
+        )
         return result
     except ValueError as e:
         return JSONResponse({"error": str(e)}, status_code=400)
@@ -165,6 +167,7 @@ async def api_highlight(req: HighlightRequest):
 
         overall_score = None
         engine_scores = None
+        lang_override = normalize_language_override(req.language)
         if req.report_id and len(req.report_id) <= 12 and req.report_id.isalnum():
             report = await get_report(req.report_id)
             if report is not None:
@@ -172,9 +175,16 @@ async def api_highlight(req: HighlightRequest):
                 engine_scores = {
                     r.engine_name: r.score for r in report.engine_results
                 }
+                if lang_override is None and report.language_override:
+                    lang_override = normalize_language_override(
+                        report.language_override
+                    )
 
         return await highlight_analyze(
-            content, overall_score=overall_score, engine_scores=engine_scores
+            content,
+            overall_score=overall_score,
+            engine_scores=engine_scores,
+            lang_override=lang_override,
         )
     except ValueError as e:
         return JSONResponse({"error": str(e)}, status_code=400)
@@ -508,13 +518,21 @@ async def api_analyze(request: Request, req: AnalyzeRequest):
                 {"error": "Provide 'url' or 'text' field."}, status_code=400
             )
 
+        lang_override = normalize_language_override(req.language)
         if not queue_manager:
-            report = await analyze_text(content, source_type=source_type, source=source)
+            report = await analyze_text(
+                content,
+                source_type=source_type,
+                source=source,
+                lang_override=lang_override,
+            )
             return report.model_dump()
 
         from app.cache import compute_text_hash
 
-        text_hash = compute_text_hash(content)
+        text_hash = compute_text_hash(content) + (
+            f":lang={lang_override}" if lang_override else ""
+        )
 
         async def _execute(payload):
             report = await _analyze_text_inner(
@@ -522,6 +540,7 @@ async def api_analyze(request: Request, req: AnalyzeRequest):
                 payload["source_type"],
                 payload["source"],
                 payload["lane"],
+                lang_override=payload.get("lang_override"),
             )
             return report.model_dump()
 
@@ -533,6 +552,7 @@ async def api_analyze(request: Request, req: AnalyzeRequest):
                 "source_type": source_type,
                 "source": source,
                 "lane": lane,
+                "lang_override": lang_override,
             },
             text_hash,
             _execute,

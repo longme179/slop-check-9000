@@ -28,7 +28,11 @@ from app.engines.formulaic import (
     FormulaicEngine,
 )
 from app.engines.linguistic import AI_MARKERS, LinguisticEngine
-from app.language import detect_language
+from app.language import (
+    detect_language,
+    language_override,
+    normalize_language_override,
+)
 from app.writing_coach import (
     EXTRA_FILLER_PATTERNS,
     EXTRA_FLAG_PHRASES,
@@ -296,191 +300,197 @@ def _highlight_analyze_sync(
     text: str,
     overall_score: float | None = None,
     engine_scores: dict[str, float] | None = None,
+    lang_override: str | None = None,
 ) -> dict:
     start_time = time.perf_counter()
-    lang = detect_language(text)
-    sentences = split_sentences_with_offsets(text)
-    if not sentences:
-        return {
-            "language": lang,
-            "sentences": [],
-            "flagged_keywords": [],
-            "coaching": {
-                "status": "clean",
+    forced_lang = normalize_language_override(lang_override)
+    with language_override(forced_lang):
+        lang = detect_language(text)
+        sentences = split_sentences_with_offsets(text)
+        if not sentences:
+            return {
                 "language": lang,
-                "priority_sentences": [],
-                "tips": [],
-                "metrics": {},
-            },
-            "summary": {
-                "total": 0,
-                "scored": 0,
-                "ai_sentences": 0,
-                "suspicious_sentences": 0,
-                "flagged_phrases": 0,
-            },
-            "elapsed_ms": 0.0,
-        }
-
-    all_markers = find_ai_phrase_spans(text)
-
-    # Collect deduplicated texts for single batched GPU passes (sentence + 3-sentence context).
-    unique_texts: dict[str, int] = {}
-    sent_keys: list[str | None] = []
-    ctx_keys: list[str | None] = []
-
-    for i, s in enumerate(sentences):
-        if s["too_short"]:
-            sent_keys.append(None)
-            ctx_keys.append(None)
-            continue
-        s_txt = text[s["start"] : s["end"]]
-        c_txt = _context_window_text(text, sentences, i)
-        if s_txt not in unique_texts:
-            unique_texts[s_txt] = len(unique_texts)
-        if c_txt not in unique_texts:
-            unique_texts[c_txt] = len(unique_texts)
-        sent_keys.append(s_txt)
-        ctx_keys.append(c_txt)
-
-    batch_list = list(unique_texts.keys())
-    is_vi = lang == "vi"
-    grad_scores = _gradient_engine.analyze_batch(batch_list) if batch_list else []
-    vang_scores: list[float] = []
-    faid_scores: list[float] = []
-    phobert_scores: list[float] = []
-    if is_vi:
-        second_scores = _mmbert_engine.analyze_batch(batch_list) if batch_list else []
-        faid_scores = _faid_vi_engine.analyze_batch(batch_list) if batch_list else []
-        phobert_scores = _phobert_vi_engine.analyze_batch(batch_list) if batch_list else []
-        second_engine_key = "classifier_mmbert"
-        second_signal_key = "mmbert"
-    else:
-        second_scores = _voi_engine.analyze_batch(batch_list) if batch_list else []
-        vang_scores = _vanguard_engine.analyze_batch(batch_list) if batch_list else []
-        second_engine_key = "classifier_voi"
-        second_signal_key = "voi"
-
-    results: list[dict] = []
-    scored_count = 0
-    ai_count = 0
-    suspicious_count = 0
-
-    for i, s in enumerate(sentences):
-        s_start, s_end = s["start"], s["end"]
-        sent_markers = [
-            {
-                "start": max(m["start"], s_start) - s_start,
-                "end": min(m["end"], s_end) - s_start,
-                "text": text[max(m["start"], s_start) : min(m["end"], s_end)],
-                "category": m["category"],
-                "severity": m["severity"],
-                "reason": m["reason"],
-                "suggestions": m["suggestions"],
+                "sentences": [],
+                "flagged_keywords": [],
+                "coaching": {
+                    "status": "clean",
+                    "language": lang,
+                    "priority_sentences": [],
+                    "tips": [],
+                    "metrics": {},
+                },
+                "summary": {
+                    "total": 0,
+                    "scored": 0,
+                    "ai_sentences": 0,
+                    "suspicious_sentences": 0,
+                    "flagged_phrases": 0,
+                },
+                "elapsed_ms": 0.0,
             }
-            for m in all_markers
-            if m["end"] > s_start and m["start"] < s_end
-        ]
 
-        if s["too_short"] or sent_keys[i] is None or ctx_keys[i] is None:
+        all_markers = find_ai_phrase_spans(text)
+
+        # Collect deduplicated texts for single batched GPU passes (sentence + 3-sentence context).
+        unique_texts: dict[str, int] = {}
+        sent_keys: list[str | None] = []
+        ctx_keys: list[str | None] = []
+
+        for i, s in enumerate(sentences):
+            if s["too_short"]:
+                sent_keys.append(None)
+                ctx_keys.append(None)
+                continue
+            s_txt = text[s["start"] : s["end"]]
+            c_txt = _context_window_text(text, sentences, i)
+            if s_txt not in unique_texts:
+                unique_texts[s_txt] = len(unique_texts)
+            if c_txt not in unique_texts:
+                unique_texts[c_txt] = len(unique_texts)
+            sent_keys.append(s_txt)
+            ctx_keys.append(c_txt)
+
+        batch_list = list(unique_texts.keys())
+        is_vi = lang == "vi"
+        grad_scores = _gradient_engine.analyze_batch(batch_list) if batch_list else []
+        vang_scores: list[float] = []
+        faid_scores: list[float] = []
+        phobert_scores: list[float] = []
+        if is_vi:
+            second_scores = _mmbert_engine.analyze_batch(batch_list) if batch_list else []
+            faid_scores = _faid_vi_engine.analyze_batch(batch_list) if batch_list else []
+            phobert_scores = (
+                _phobert_vi_engine.analyze_batch(batch_list) if batch_list else []
+            )
+            second_engine_key = "classifier_mmbert"
+            second_signal_key = "mmbert"
+        else:
+            second_scores = _voi_engine.analyze_batch(batch_list) if batch_list else []
+            vang_scores = _vanguard_engine.analyze_batch(batch_list) if batch_list else []
+            second_engine_key = "classifier_voi"
+            second_signal_key = "voi"
+
+        results: list[dict] = []
+        scored_count = 0
+        ai_count = 0
+        suspicious_count = 0
+
+        for i, s in enumerate(sentences):
+            s_start, s_end = s["start"], s["end"]
+            sent_markers = [
+                {
+                    "start": max(m["start"], s_start) - s_start,
+                    "end": min(m["end"], s_end) - s_start,
+                    "text": text[max(m["start"], s_start) : min(m["end"], s_end)],
+                    "category": m["category"],
+                    "severity": m["severity"],
+                    "reason": m["reason"],
+                    "suggestions": m["suggestions"],
+                }
+                for m in all_markers
+                if m["end"] > s_start and m["start"] < s_end
+            ]
+
+            if s["too_short"] or sent_keys[i] is None or ctx_keys[i] is None:
+                results.append(
+                    {
+                        **s,
+                        "score": None,
+                        "band": "clean",
+                        "signals": {},
+                        "markers": sent_markers,
+                    }
+                )
+                continue
+
+            s_idx = unique_texts[sent_keys[i]]
+            c_idx = unique_texts[ctx_keys[i]]
+            ctx_text = ctx_keys[i]
+
+            # Adaptive length blending: short sentences lean on 3-sentence context;
+            # longer sentences lean on the sentence itself.
+            alpha = min(max((s["word_count"] - 6) / 24.0, 0.25), 0.70)
+            g_prob = alpha * grad_scores[s_idx] + (1.0 - alpha) * grad_scores[c_idx]
+            s2_prob = alpha * second_scores[s_idx] + (1.0 - alpha) * second_scores[c_idx]
+            form_score = _formulaic_engine.analyze(ctx_text).score
+            ling_score = _linguistic_engine.analyze(ctx_text).score if is_vi else 0.0
+
+            q_inputs = {
+                "classifier_gradient": g_prob,
+                second_engine_key: s2_prob,
+                "formulaic": form_score,
+                "linguistic": ling_score,
+            }
+            sig_out = {
+                "gradient": round(g_prob * 100, 1),
+                second_signal_key: round(s2_prob * 100, 1),
+            }
+            if is_vi:
+                if faid_scores:
+                    f_prob = alpha * faid_scores[s_idx] + (1.0 - alpha) * faid_scores[c_idx]
+                    q_inputs["classifier_faid_vi"] = f_prob
+                    sig_out["faid"] = round(f_prob * 100, 1)
+                if phobert_scores:
+                    p_prob = (
+                        alpha * phobert_scores[s_idx] + (1.0 - alpha) * phobert_scores[c_idx]
+                    )
+                    q_inputs["classifier_phobert_vi"] = p_prob
+                    sig_out["phobert"] = round(p_prob * 100, 1)
+            elif vang_scores:
+                v_prob = alpha * vang_scores[s_idx] + (1.0 - alpha) * vang_scores[c_idx]
+                q_inputs["classifier_vanguard"] = v_prob
+                sig_out["vanguard"] = round(v_prob * 100, 1)
+
+            cal_score, _ = quick_score(q_inputs, ctx_text, lang=lang)
+            band = score_to_band(cal_score)
+            scored_count += 1
+            if cal_score > SCORE_SUSPICIOUS:
+                ai_count += 1
+            elif cal_score > SCORE_LOW_RISK:
+                suspicious_count += 1
+
             results.append(
                 {
                     **s,
-                    "score": None,
-                    "band": "clean",
-                    "signals": {},
+                    "score": cal_score,
+                    "band": band,
+                    "signals": sig_out,
                     "markers": sent_markers,
                 }
             )
-            continue
 
-        s_idx = unique_texts[sent_keys[i]]
-        c_idx = unique_texts[ctx_keys[i]]
-        ctx_text = ctx_keys[i]
-
-        # Adaptive length blending: short sentences lean on 3-sentence context;
-        # longer sentences lean on the sentence itself.
-        alpha = min(max((s["word_count"] - 6) / 24.0, 0.25), 0.70)
-        g_prob = alpha * grad_scores[s_idx] + (1.0 - alpha) * grad_scores[c_idx]
-        s2_prob = alpha * second_scores[s_idx] + (1.0 - alpha) * second_scores[c_idx]
-        form_score = _formulaic_engine.analyze(ctx_text).score
-        ling_score = _linguistic_engine.analyze(ctx_text).score if is_vi else 0.0
-
-        q_inputs = {
-            "classifier_gradient": g_prob,
-            second_engine_key: s2_prob,
-            "formulaic": form_score,
-            "linguistic": ling_score,
-        }
-        sig_out = {
-            "gradient": round(g_prob * 100, 1),
-            second_signal_key: round(s2_prob * 100, 1),
-        }
-        if is_vi:
-            if faid_scores:
-                f_prob = alpha * faid_scores[s_idx] + (1.0 - alpha) * faid_scores[c_idx]
-                q_inputs["classifier_faid_vi"] = f_prob
-                sig_out["faid"] = round(f_prob * 100, 1)
-            if phobert_scores:
-                p_prob = (
-                    alpha * phobert_scores[s_idx] + (1.0 - alpha) * phobert_scores[c_idx]
-                )
-                q_inputs["classifier_phobert_vi"] = p_prob
-                sig_out["phobert"] = round(p_prob * 100, 1)
-        elif vang_scores:
-            v_prob = alpha * vang_scores[s_idx] + (1.0 - alpha) * vang_scores[c_idx]
-            q_inputs["classifier_vanguard"] = v_prob
-            sig_out["vanguard"] = round(v_prob * 100, 1)
-
-        cal_score, _ = quick_score(q_inputs, ctx_text, lang=lang)
-        band = score_to_band(cal_score)
-        scored_count += 1
-        if cal_score > SCORE_SUSPICIOUS:
-            ai_count += 1
-        elif cal_score > SCORE_LOW_RISK:
-            suspicious_count += 1
-
-        results.append(
-            {
-                **s,
-                "score": cal_score,
-                "band": band,
-                "signals": sig_out,
-                "markers": sent_markers,
-            }
+        flagged_keywords, coaching = build_writing_coach(
+            text=text,
+            lang=lang,
+            sentences=results,
+            all_markers=all_markers,
+            overall_score=overall_score,
+            engine_scores=engine_scores,
         )
-
-    flagged_keywords, coaching = build_writing_coach(
-        text=text,
-        lang=lang,
-        sentences=results,
-        all_markers=all_markers,
-        overall_score=overall_score,
-        engine_scores=engine_scores,
-    )
-    elapsed_ms = round((time.perf_counter() - start_time) * 1000, 1)
-    return {
-        "language": lang,
-        "sentences": results,
-        "flagged_keywords": flagged_keywords,
-        "coaching": coaching,
-        "summary": {
-            "total": len(results),
-            "scored": scored_count,
-            "ai_sentences": ai_count,
-            "suspicious_sentences": suspicious_count,
-            "flagged_phrases": len(all_markers),
-        },
-        "elapsed_ms": elapsed_ms,
-    }
+        elapsed_ms = round((time.perf_counter() - start_time) * 1000, 1)
+        return {
+            "language": lang,
+            "sentences": results,
+            "flagged_keywords": flagged_keywords,
+            "coaching": coaching,
+            "summary": {
+                "total": len(results),
+                "scored": scored_count,
+                "ai_sentences": ai_count,
+                "suspicious_sentences": suspicious_count,
+                "flagged_phrases": len(all_markers),
+            },
+            "elapsed_ms": elapsed_ms,
+        }
 
 
 async def highlight_analyze(
     text: str,
     overall_score: float | None = None,
     engine_scores: dict[str, float] | None = None,
+    lang_override: str | None = None,
 ) -> dict:
     """Async wrapper for sentence-level & phrase-level AI highlighting."""
     return await asyncio.to_thread(
-        _highlight_analyze_sync, text, overall_score, engine_scores
+        _highlight_analyze_sync, text, overall_score, engine_scores, lang_override
     )

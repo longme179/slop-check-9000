@@ -50,6 +50,7 @@ class FeedbackRequest(BaseModel):
 class AnalyzeRequest(BaseModel):
     url: str | None = None
     text: str | None = None
+    language: Literal["auto", "en", "vi"] | None = None
 
     model_config = {
         "json_schema_extra": {
@@ -76,12 +77,15 @@ class AnalysisReport(BaseModel):
     engines_flagged: int
     engines_total: int
     input_chars: int | None = None
+    language_override: str | None = None
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
     @computed_field
     @property
     def language(self) -> str:
-        """Detected language of the analysed text, or "other"."""
+        """Detected (or manually overridden) language of the analysed text."""
+        if self.language_override in ("en", "vi"):
+            return self.language_override
         from app.language import detect_language
 
         return detect_language(self.text_excerpt)
@@ -144,6 +148,8 @@ class WebAnalyzeRequest(BaseModel):
     # Half as many windows per classifier on long texts: faster, a little less
     # accurate on texts that change partway through. Off unless asked for.
     fast: bool = False
+    # Optional manual language mode ('auto' | 'en' | 'vi') to override auto-detection.
+    language: Literal["auto", "en", "vi"] | None = None
     # Which analysis the web form asks for. "auto" leaves it to the server:
     # fast-first (app/fast_first.py) where that is switched on and holds for
     # the text's language, the full analysis otherwise. "full" and "fast" are

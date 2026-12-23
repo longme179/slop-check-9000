@@ -4,6 +4,8 @@
 
     var reportId = data.dataset.reportId;
     var total = parseInt(data.dataset.enginesTotal, 10);
+    var reportLanguage = data.dataset.language || "auto";
+    var reportLanguageOverride = data.dataset.languageOverride || "";
     var bands = (data.dataset.bands || "30,45,55,80").split(",").map(Number);
     var verdicts = (data.dataset.verdicts || "").split("|");
     var BANDS = ["clean", "low", "suspicious", "likely", "slop"];
@@ -757,6 +759,36 @@
             }
         });
     }
+    // ---- 1-click Re-score with Opposite Language Mode (EN <-> VI) ----
+    var switchLangBtn = document.getElementById("switch-lang-btn");
+    if (switchLangBtn) {
+        switchLangBtn.addEventListener("click", function () {
+            var targetLang = switchLangBtn.dataset.targetLang;
+            var txt = rawExcerpt.trim();
+            if (!targetLang || txt.length < 50) return;
+            switchLangBtn.disabled = true;
+            switchLangBtn.textContent = "Đang chấm lại (" + targetLang.toUpperCase() + ")…";
+            fetch("/api/web/analyze", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ text: txt, fast: false, language: targetLang }),
+            })
+                .then(function (r) { return r.json().then(function (d) { return { status: r.status, d: d }; }); })
+                .then(function (res) {
+                    if (res.status === 200 && res.d && res.d.report_id) {
+                        window.location.href = "/report/" + res.d.report_id;
+                        return;
+                    }
+                    throw new Error((res.d && (res.d.error || res.d.detail)) || "Không thể chấm lại lúc này.");
+                })
+                .catch(function (err) {
+                    if (window.nbUI) window.nbUI.toast((err && err.message) || "Không thể kết nối server.");
+                    switchLangBtn.disabled = false;
+                    switchLangBtn.textContent = "Chấm lại chế độ " + targetLang.toUpperCase();
+                });
+        });
+    }
+
     if (editorRescanBtn && editorTextarea) {
         editorRescanBtn.addEventListener("click", function () {
             var edited = editorTextarea.value.trim();
@@ -767,10 +799,14 @@
             editorRescanBtn.disabled = true;
             editorRescanBtn.textContent = "Đang gửi quét lại…";
             // Send ONLY plain edited text to the exact same scoring endpoint — zero lenient bias.
+            var rescanBody = { text: edited, fast: false };
+            if (reportLanguageOverride === "en" || reportLanguageOverride === "vi") {
+                rescanBody.language = reportLanguageOverride;
+            }
             fetch("/api/web/analyze", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ text: edited, fast: false }),
+                body: JSON.stringify(rescanBody),
             })
                 .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, status: r.status, d: d }; }); })
                 .then(function (res) {
@@ -935,10 +971,16 @@
         heatmapBtn.textContent = "Đang phân tích…";
         heatmapStatus.textContent = "Đang chấm điểm từng đoạn văn…";
 
+        var paraBody = { text: rawExcerpt };
+        if (reportLanguageOverride === "en" || reportLanguageOverride === "vi") {
+            paraBody.language = reportLanguageOverride;
+        } else if (reportLanguage === "en" || reportLanguage === "vi") {
+            paraBody.language = reportLanguage;
+        }
         fetch("/api/paragraph-score", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ text: rawExcerpt }),
+            body: JSON.stringify(paraBody),
         })
             .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
             .then(function (res) {

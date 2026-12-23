@@ -58,7 +58,12 @@ from app.engines.lastde import LastdeEngine
 from app.engines.linguistic import LinguisticEngine
 from app.engines.modern_binoculars import ModernBinocularsEngine
 from app.engines.structural import StructuralEngine
-from app.language import count_words, detect_language
+from app.language import (
+    count_words,
+    detect_language,
+    language_override,
+    normalize_language_override,
+)
 from app.schemas import (
     AnalysisReport,
     EngineResult,
@@ -84,7 +89,14 @@ _texts: dict[str, str] = {}
 # Reports being scored in fast mode, and the cache tag their results are stored
 # under, so a full request never reuses one.
 _fast_reports: set[str] = set()
+# report_id -> explicit manual language override ('en' | 'vi' | None)
+_report_langs: dict[str, str | None] = {}
 FAST_TAG = f"{CALIBRATION_VERSION}+fast"
+
+
+def _calibration_tag(fast: bool, lang_override: str | None) -> str:
+    base = FAST_TAG if fast else CALIBRATION_VERSION
+    return f"{base}:lang={lang_override}" if lang_override else base
 FAST_ONNX_TAG = f"{CALIBRATION_VERSION}+fast_onnx"
 # A fast report whose remaining engines have since run (app/fast_first.py): it
 # carries the ensemble score, so a fast request is happy to reuse it.
@@ -337,9 +349,11 @@ def warm_fast_onnx() -> None:
     _fast_executor.submit(_warm)
 
 
-def _run_engine(engine, text: str, fast: bool = False) -> EngineResult:
+def _run_engine(
+    engine, text: str, fast: bool = False, lang_override: str | None = None
+) -> EngineResult:
     started = time.perf_counter()
-    with fast_windows(fast):
+    with fast_windows(fast), language_override(lang_override):
         result = engine.analyze(text)
     result.elapsed_ms = round((time.perf_counter() - started) * 1000, 1)
     engine_key = next((key for key, candidate in _engines if candidate is engine), None)
@@ -496,6 +510,7 @@ async def start_analysis(
     _queue_managed: bool = False,
     lane: str = "full",
     fast: bool = False,
+    lang_override: str | None = None,
 ) -> tuple[str, bool]:
     """Start analysis and return (report_id, is_cached). Results stream via queue.
 
@@ -508,23 +523,30 @@ async def start_analysis(
     """
     global _inflight_full_count
 
+    lang_override = normalize_language_override(lang_override)
     input_chars = len(text)
     text = fit_to_limit(text)
     text_hash = compute_text_hash(text)
 
-    # Check cache first
+    # Check cache first (tags keep forced-EN, forced-VI, and auto caches isolated)
     if CACHE_ENABLED:
-        for tag in (CALIBRATION_VERSION, FAST_TAG) if fast else (CALIBRATION_VERSION,):
+        full_tag = _calibration_tag(False, lang_override)
+        fast_tag = _calibration_tag(True, lang_override)
+        for tag in (full_tag, fast_tag) if fast else (full_tag,):
             cached_report = await get_report_by_hash(text_hash, tag)
             if cached_report and is_cacheable_report(cached_report):
                 log.debug(f"Cache hit for hash {text_hash[:16]}...")
                 return cached_report.id, True
 
-        # Check if there's already a pending analysis for this text
+        # Check if there's already a pending analysis for this text + language mode
         pending_id = await get_pending_report_by_hash(text_hash)
         if pending_id:
             async with _pending_lock:
-                if pending_id in _pending and (fast or pending_id not in _fast_reports):
+                if (
+                    pending_id in _pending
+                    and _report_langs.get(pending_id) == lang_override
+                    and (fast or pending_id not in _fast_reports)
+                ):
                     log.debug(f"Joining pending analysis {pending_id}")
                     return pending_id, False
 
@@ -555,6 +577,7 @@ async def start_analysis(
             word_count=word_count,
             engines_total=len(_engines),
             input_chars=input_chars,
+            language_override=lang_override,
         )
     except Exception as e:
         async with _inflight_full_lock:
@@ -563,29 +586,44 @@ async def start_analysis(
         raise
 
     # Create a queue for streaming results
+    with language_override(lang_override):
+        req_scoring = set(scoring_engines(text))
+        ordered_engines = engine_order(text)
+
     queue: asyncio.Queue = asyncio.Queue()
     async with _pending_lock:
         _pending[report_id] = queue
         _result_counts[report_id] = 0
         _done_events[report_id] = asyncio.Event()
-        _scoring_left[report_id] = set(scoring_engines(text))
+        _scoring_left[report_id] = req_scoring
         _texts[report_id] = text
+        _report_langs[report_id] = lang_override
         if fast:
             _fast_reports.add(report_id)
 
     log.info(
-        f"Starting analysis {report_id} ({word_count} words{', fast' if fast else ''})"
+        f"Starting analysis {report_id} ({word_count} words"
+        f"{', fast' if fast else ''}"
+        f"{f', lang={lang_override}' if lang_override else ''})"
     )
 
     loop = asyncio.get_event_loop()
-    for key, engine in engine_order(text):
+    for key, engine in ordered_engines:
         if key in _CHEAP_ENGINES:
             future = loop.run_in_executor(
-                _cheap_executor, _run_engine, engine, text, fast
+                _cheap_executor, _run_engine, engine, text, fast, lang_override
             )
         else:
             future = loop.run_in_executor(
-                _executors[lane], _run_announced, engine, text, key, loop, queue, fast
+                _executors[lane],
+                _run_announced,
+                engine,
+                text,
+                key,
+                loop,
+                queue,
+                fast,
+                lang_override,
             )
         future.add_done_callback(
             lambda f, k=key, q=queue, rid=report_id: _on_engine_done(f, k, q, rid)
@@ -595,13 +633,19 @@ async def start_analysis(
 
 
 def _run_announced(
-    engine, text: str, key: str, loop, queue: asyncio.Queue, fast: bool = False
+    engine,
+    text: str,
+    key: str,
+    loop,
+    queue: asyncio.Queue,
+    fast: bool = False,
+    lang_override: str | None = None,
 ):
     """Run a model engine, first telling the stream it has started: under load
     a model can wait its turn for a while, and the report shows which ones are
     running meanwhile. A start is (key, None, False, None) on the queue."""
     loop.call_soon_threadsafe(queue.put_nowait, (key, None, False, None))
-    return _run_engine(engine, text, fast)
+    return _run_engine(engine, text, fast, lang_override)
 
 
 def _on_engine_done(future, key: str, queue: asyncio.Queue, report_id: str):
@@ -669,6 +713,7 @@ async def _finish_analysis(report_id: str) -> None:
         _result_counts.pop(report_id, None)
         _scoring_left.pop(report_id, None)
         _fast_reports.discard(report_id)
+        _report_langs.pop(report_id, None)
         _texts.pop(report_id, None)
         done = _done_events.pop(report_id, None)
 
@@ -712,11 +757,15 @@ def _update_report_score_sync(report_id: str) -> tuple[float, float]:
 
     score_map = {row["engine_key"]: row["score"] for row in rows}
 
-    # Fetch text for human signal scoring
+    # Fetch text & optional manual language override
     text_row = conn.execute(
-        "SELECT text_excerpt FROM reports WHERE id = ?", (report_id,)
+        "SELECT text_excerpt, language_override FROM reports WHERE id = ?",
+        (report_id,),
     ).fetchone()
     text = text_row["text_excerpt"] if text_row else ""
+    lang_override = _report_langs.get(report_id)
+    if lang_override is None and text_row and "language_override" in text_row.keys():
+        lang_override = normalize_language_override(text_row["language_override"])
 
     # Build a lightweight result_map compatible with _calculate_full_calibrated_score
     class _ScoreObj:
@@ -727,16 +776,18 @@ def _update_report_score_sync(report_id: str) -> tuple[float, float]:
 
     result_map = {k: _ScoreObj(v) for k, v in score_map.items()}
 
-    overall_score, _conf = _calculate_full_calibrated_score(result_map, text)
+    with language_override(lang_override):
+        overall_score, _conf = _calculate_full_calibrated_score(result_map, text)
+        current_range = score_range(score_map, text)
 
     overall_verdict = score_to_verdict_str(overall_score)
     engines_flagged = sum(1 for score in score_map.values() if score >= 0.4)
 
-    tag = FAST_TAG if report_id in _fast_reports else CALIBRATION_VERSION
+    tag = _calibration_tag(report_id in _fast_reports, lang_override)
     update_report_score_sync(
         report_id, overall_score, overall_verdict, engines_flagged, tag
     )
-    return score_range(score_map, text)
+    return current_range
 
 
 async def stream_results(
@@ -787,23 +838,34 @@ async def stream_results(
 
 # Keep the old synchronous-style API for /api/analyze (still async underneath)
 async def analyze_text(
-    text: str, source_type: str = "text", source: str = ""
+    text: str,
+    source_type: str = "text",
+    source: str = "",
+    lang_override: str | None = None,
 ) -> AnalysisReport:
     """Run all engines on the text and produce an aggregated report."""
     async with _full_semaphore:
-        return await _analyze_text_inner(text, source_type, source)
+        return await _analyze_text_inner(
+            text, source_type, source, lang_override=lang_override
+        )
 
 
 async def _analyze_text_inner(
-    text: str, source_type: str, source: str, lane: str = "full"
+    text: str,
+    source_type: str,
+    source: str,
+    lane: str = "full",
+    lang_override: str | None = None,
 ) -> AnalysisReport:
+    lang_override = normalize_language_override(lang_override)
     input_chars = len(text)
     text = fit_to_limit(text)
     text_hash = compute_text_hash(text)
+    cal_tag = _calibration_tag(False, lang_override)
 
     # Check cache first
     if CACHE_ENABLED:
-        cached_report = await get_report_by_hash(text_hash, CALIBRATION_VERSION)
+        cached_report = await get_report_by_hash(text_hash, cal_tag)
         if cached_report and is_cacheable_report(cached_report):
             log.debug(f"Cache hit for API request (hash {text_hash[:16]}...)")
             return cached_report
@@ -813,7 +875,12 @@ async def _analyze_text_inner(
     futures = []
     for key, engine in _engines:
         futures.append(
-            (key, loop.run_in_executor(_executors[lane], _run_engine, engine, text))
+            (
+                key,
+                loop.run_in_executor(
+                    _executors[lane], _run_engine, engine, text, False, lang_override
+                ),
+            )
         )
 
     results: list[EngineResult] = []
@@ -833,7 +900,8 @@ async def _analyze_text_inner(
         results.append(result)
         result_map[key] = result
 
-    overall_score, _confidence = _calculate_full_calibrated_score(result_map, text)
+    with language_override(lang_override):
+        overall_score, _confidence = _calculate_full_calibrated_score(result_map, text)
 
     engines_flagged = sum(1 for r in results if r.score >= 0.4)
 
@@ -850,6 +918,7 @@ async def _analyze_text_inner(
         word_count=word_count,
         engines_total=len(_engines),
         input_chars=input_chars,
+        language_override=lang_override,
     )
 
     # Insert all engine results
@@ -874,7 +943,7 @@ async def _analyze_text_inner(
         overall_score,
         score_to_verdict_str(overall_score),
         engines_flagged,
-        CALIBRATION_VERSION,
+        cal_tag,
     )
     await mark_report_complete(report_id)
 
@@ -937,17 +1006,19 @@ def _calculate_full_calibrated_score(
     return score, confidence
 
 
-async def quick_analyze_text(text: str) -> dict:
+async def quick_analyze_text(text: str, lang_override: str | None = None) -> dict:
     """
     Fast analysis using only the 4 best ML classifiers.
     Returns score in ~300-500ms instead of 2-7s.
     Uses calibrated scoring with Fakespot as anchor.
     """
     async with _snippet_semaphore:
-        return await _quick_analyze_text_inner(text)
+        return await _quick_analyze_text_inner(text, lang_override=lang_override)
 
 
-async def _quick_analyze_text_inner(text: str) -> dict:
+async def _quick_analyze_text_inner(
+    text: str, lang_override: str | None = None
+) -> dict:
     import time
 
     start_time = time.perf_counter()
@@ -1002,12 +1073,18 @@ async def _quick_analyze_text_inner(text: str) -> dict:
         except Exception as e:
             log.warning(f"Quick fast-mode checks failed: {type(e).__name__}: {e}")
 
-    # Run language-matched quick engines in parallel (EN: Gradient+Vanguard, VI: Gradient+Tabularis)
-    active_quick = _quick_engines_vi if detect_language(text) == "vi" else _quick_engines
+    # Run language-matched quick engines in parallel
+    resolved_lang = normalize_language_override(lang_override) or detect_language(text)
+    active_quick = _quick_engines_vi if resolved_lang == "vi" else _quick_engines
     futures = []
     for key, engine in active_quick:
         futures.append(
-            (key, loop.run_in_executor(_snippet_executor, _run_engine, engine, text))
+            (
+                key,
+                loop.run_in_executor(
+                    _snippet_executor, _run_engine, engine, text, False, resolved_lang
+                ),
+            )
         )
 
     results: dict[str, float] = {}
@@ -1036,7 +1113,8 @@ async def _quick_analyze_text_inner(text: str) -> dict:
             )
 
     # Calculate calibrated score
-    overall_score, confidence = _calculate_calibrated_score(results, text)
+    with language_override(resolved_lang):
+        overall_score, confidence = _calculate_calibrated_score(results, text)
 
     verdict = quick_verdict(overall_score)
 
@@ -1051,7 +1129,7 @@ async def _quick_analyze_text_inner(text: str) -> dict:
     }
 
 
-async def paragraph_analyze(text: str) -> dict:
+async def paragraph_analyze(text: str, lang_override: str | None = None) -> dict:
     """
     Split text into paragraphs and score each individually.
     Detects mixed human/AI content (e.g. human intro + AI body).
@@ -1111,9 +1189,11 @@ async def paragraph_analyze(text: str) -> dict:
             "elapsed_ms": 0,
         }
 
-    # Score each paragraph in parallel
+    # Score each paragraph in parallel (pin document language so short paragraphs stay consistent)
+    doc_lang = normalize_language_override(lang_override) or detect_language(text)
+
     async def score_para(idx: int, para_text: str) -> dict:
-        result = await quick_analyze_text(para_text)
+        result = await quick_analyze_text(para_text, lang_override=doc_lang)
         return {
             "index": idx,
             "text": para_text[:500],

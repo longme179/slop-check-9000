@@ -111,7 +111,11 @@ async def init_database() -> None:
             ("ml_score", "REAL"),
             ("blended", "INTEGER DEFAULT 0"),
         ]
-        for column in ("input_chars INTEGER", "calibration TEXT"):
+        for column in (
+            "input_chars INTEGER",
+            "calibration TEXT",
+            "language_override TEXT",
+        ):
             try:
                 await db.execute(f"ALTER TABLE reports ADD COLUMN {column}")
             except Exception:
@@ -372,14 +376,18 @@ async def create_report(
     word_count: int,
     engines_total: int,
     input_chars: int | None = None,
+    language_override: str | None = None,
 ) -> None:
     """Insert a new report into the database."""
     async with get_db() as db:
         try:
             await db.execute(
                 """
-                INSERT INTO reports (id, text_hash, source_type, source, text_excerpt, word_count, engines_total, input_chars)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO reports (
+                    id, text_hash, source_type, source, text_excerpt,
+                    word_count, engines_total, input_chars, language_override
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     report_id,
@@ -390,6 +398,7 @@ async def create_report(
                     word_count,
                     engines_total,
                     input_chars,
+                    language_override,
                 ),
             )
             await db.commit()
@@ -449,6 +458,9 @@ async def get_report(report_id: str) -> AnalysisReport | None:
             engines_flagged=row["engines_flagged"],
             engines_total=row["engines_total"],
             input_chars=row["input_chars"],
+            language_override=row["language_override"]
+            if "language_override" in row.keys()
+            else None,
             created_at=created_at,
         )
 

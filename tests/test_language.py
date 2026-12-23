@@ -1,7 +1,13 @@
 import pytest
 
-from app.calibration import language_support
-from app.language import count_words, detect_language, is_unspaced
+from app.calibration import calibrated_score, language_support, scoring_engines
+from app.language import (
+    count_words,
+    detect_language,
+    is_unspaced,
+    language_override,
+    normalize_language_override,
+)
 
 SAMPLES = {
     "en": "I think the council should have voted on the plan before the summer, because it was clear that the budget would not be ready in time for the new school year.",
@@ -290,3 +296,40 @@ def test_dutch_is_still_dutch():
         "voordat het besluit werd genomen."
     )
     assert detect_language(text) == "nl"
+
+
+def test_english_with_vietnamese_proper_noun_stays_english():
+    text = (
+        "In this quarterly engineering review, Nguyễn Văn Đợi presented the new "
+        "caching architecture and explained how the team reduced database latency "
+        "across all production clusters without adding extra memory overhead."
+    )
+    assert detect_language(text) == "en"
+
+
+def test_language_override_switches_detection_and_calibration():
+    en_text = SAMPLES["en"]
+    vi_text = (
+        "Hội đồng thành phố đã thông qua kế hoạch sau nhiều tháng tranh luận, và "
+        "người dân trong khu vực nói rằng không ai hỏi ý kiến họ về quyết định này."
+    )
+    assert normalize_language_override("VI") == "vi"
+    assert normalize_language_override("auto") is None
+
+    with language_override("vi"):
+        assert detect_language(en_text) == "vi"
+        assert "classifier_phobert_vi" in scoring_engines(en_text)
+        assert "classifier_voi" not in scoring_engines(en_text)
+        _, _, cal_lang = calibrated_score({"classifier_phobert_vi": 0.9}, en_text)
+        assert cal_lang == "vi"
+
+    with language_override("en"):
+        assert detect_language(vi_text) == "en"
+        assert "classifier_voi" in scoring_engines(vi_text)
+        assert "classifier_phobert_vi" not in scoring_engines(vi_text)
+        _, _, cal_lang = calibrated_score({"classifier_voi": 0.9}, vi_text)
+        assert cal_lang == "en"
+
+    # Restores automatic detection cleanly after exiting context manager.
+    assert detect_language(en_text) == "en"
+    assert detect_language(vi_text) == "vi"

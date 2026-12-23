@@ -62,8 +62,14 @@
                 <li class="nb-badge">Văn bản dán trực tiếp</li>
                 {% endif %}
                 {% if report.language != "other" %}
-                <li class="nb-badge nb-badge--mono">Ngôn ngữ: {{ report.language }}</li>
+                <li class="nb-badge nb-badge--mono">Chế độ: {{ report.language|upper }}{% if report.language_override %} (thủ công){% else %} (tự động){% endif %}</li>
                 {% endif %}
+                <li>
+                    {% set alt_lang = "en" if report.language == "vi" else "vi" %}
+                    <button type="button" class="nb-btn nb-btn--neutral nb-btn--xs" id="switch-lang-btn" data-target-lang="{{ alt_lang }}" title="Chấm lại toàn bộ văn bản này bằng bộ engine và hiệu chuẩn {{ alt_lang|upper }}">
+                        Chấm lại chế độ {{ alt_lang|upper }}
+                    </button>
+                </li>
             </ul>
         </div>
     </div>
@@ -244,6 +250,8 @@
 <div id="report-data" hidden
      data-report-id="{{ report.id }}"
      data-engines-total="{{ report.engines_total }}"
+     data-language="{{ report.language }}"
+     data-language-override="{{ report.language_override or '' }}"
      data-bands="{{ bands|join(',') }}"
      data-verdicts="{{ band_info|map(attribute='label')|join('|') }}"></div>
 {% endblock %}

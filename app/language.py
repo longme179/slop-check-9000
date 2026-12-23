@@ -11,8 +11,32 @@ words do not vote: English "I" would read as Polish "i". Anything else is
 
 import math
 import re
+import threading
 from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
 from fractions import Fraction
+
+_lang_ctx = threading.local()
+
+
+def normalize_language_override(lang: str | None) -> str | None:
+    """Normalize an optional manual language override ('en' | 'vi' | None)."""
+    if not lang:
+        return None
+    val = lang.strip().lower()
+    return val if val in ("en", "vi") else None
+
+
+@contextmanager
+def language_override(lang: str | None) -> Iterator[None]:
+    """Force detect_language() on the current thread to return `lang` ('en' or 'vi')."""
+    prev = getattr(_lang_ctx, "lang", None)
+    _lang_ctx.lang = normalize_language_override(lang)
+    try:
+        yield
+    finally:
+        _lang_ctx.lang = prev
 
 FUNCTION_WORDS = {
     "en": "the of and to in is that it for was on with as are this be by not have",
@@ -123,6 +147,9 @@ def count_words(text: str) -> int:
 
 
 def detect_language(text: str) -> str:
+    forced = getattr(_lang_ctx, "lang", None)
+    if forced is not None:
+        return forced
     counts = _script_counts(text)
     if not counts:
         return "other"
@@ -136,11 +163,16 @@ def detect_language(text: str) -> str:
     simple = {"hangul": "ko", "arabic": "ar", "devanagari": "hi"}
     if script in simple:
         return simple[script]
-    if script == "latin" and len(_VI_UNIQUE.findall(text)) >= 2:
-        return "vi"
     tokens = [t.lower() for t in _TOKEN.findall(text) if len(t) > 1]
+    votes = {lang: sum(t in words for t in tokens) for lang, words in _WORDS.items()}
+    if script == "latin":
+        vi_chars = len(_VI_UNIQUE.findall(text))
+        latin_chars = max(counts["latin"], 1)
+        if vi_chars >= 2 and (
+            (vi_chars / latin_chars) >= 0.015 or votes["vi"] >= votes["en"]
+        ):
+            return "vi"
     if not tokens:
         return "other"
-    votes = {lang: sum(t in words for t in tokens) for lang, words in _WORDS.items()}
     best = max(votes, key=votes.get)
     return best if votes[best] >= 0.08 * len(tokens) else "other"
