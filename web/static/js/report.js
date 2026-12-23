@@ -128,6 +128,8 @@
     var sentLookup = {};
     var kwCyclePos = {};
     var latestKeywords = [];
+    var latestHighlightPayload = null;
+    var highlightPromise = null;
 
     function flashElement(el) {
         if (!el) return;
@@ -507,7 +509,7 @@
         if (highlightSummaryBadge) highlightSummaryBadge.textContent = "Đang chấm câu…";
         if (highlightStatus) highlightStatus.textContent = "Đang phân tích từng câu, gắn cờ từ khóa AI và lập hướng dẫn chỉnh sửa…";
 
-        fetch("/api/highlight", {
+        highlightPromise = fetch("/api/highlight", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ text: trimmed, report_id: reportId }),
@@ -515,6 +517,7 @@
             .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
             .then(function (res) {
                 if (!res.ok) throw new Error(res.d && (res.d.error || res.d.detail));
+                latestHighlightPayload = res.d;
                 renderHighlightedDoc(trimmed, res.d);
             })
             .catch(function (err) {
@@ -938,6 +941,46 @@
         stream.close();
         loadReport().then(finish);
     };
+
+    // ---- Export Standalone Highlighted HTML ----
+    var exportHtmlBtn = document.getElementById("export-html-btn");
+    if (exportHtmlBtn) {
+        exportHtmlBtn.addEventListener("click", function () {
+            exportHtmlBtn.disabled = true;
+            exportHtmlBtn.textContent = "Đang xuất…";
+            var ready = highlightPromise ? highlightPromise.catch(function () {}) : Promise.resolve();
+            ready
+                .then(function () {
+                    return fetch("/api/report/" + reportId + "/export", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ highlight: latestHighlightPayload }),
+                    });
+                })
+                .then(function (resp) {
+                    if (!resp.ok) throw new Error("Xuất HTML thất bại (HTTP " + resp.status + ")");
+                    return resp.blob();
+                })
+                .then(function (blob) {
+                    var url = URL.createObjectURL(blob);
+                    var a = document.createElement("a");
+                    a.href = url;
+                    a.download = "slopcheck-" + reportId + "-highlighted.html";
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+                    if (window.nbUI) window.nbUI.toast("Đã xuất tệp HTML có highlight!");
+                })
+                .catch(function (err) {
+                    if (window.nbUI) window.nbUI.toast((err && err.message) || "Không thể xuất tệp HTML.");
+                })
+                .finally(function () {
+                    exportHtmlBtn.disabled = false;
+                    exportHtmlBtn.textContent = "Xuất HTML";
+                });
+        });
+    }
 
     // ---- Copy link ----
     var copy = document.getElementById("copy-btn");

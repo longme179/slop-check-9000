@@ -65,6 +65,10 @@ class HighlightRequest(AnalyzeRequest):
     report_id: str | None = None
 
 
+class ExportReportRequest(BaseModel):
+    highlight: dict | None = None
+
+
 class AnalysisReport(BaseModel):
     id: str
     source_type: str  # "url" or "text"

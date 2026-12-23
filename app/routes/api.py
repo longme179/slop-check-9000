@@ -3,7 +3,7 @@ import logging
 
 import httpx
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 
 from app import fast_first
 from app.analyzer import (
@@ -35,6 +35,7 @@ from app.page_classifier import classify_page_type
 from app.schemas import (
     AnalyzeRequest,
     BatchUrlRequest,
+    ExportReportRequest,
     FeedbackRequest,
     HighlightRequest,
     SiteScanRequest,
@@ -696,6 +697,66 @@ async def api_report(report_id: str):
     if staged is not None:
         data["staged"] = staged
     return data
+
+
+@router.get(
+    "/report/{report_id}/export",
+    tags=["Reports"],
+    summary="Export a standalone highlighted HTML report",
+)
+async def api_report_export_get(report_id: str):
+    return await _export_report_html(report_id, precomputed_highlight=None)
+
+
+@router.post(
+    "/report/{report_id}/export",
+    tags=["Reports"],
+    summary="Export a standalone highlighted HTML report (reusing computed highlights)",
+)
+async def api_report_export_post(
+    report_id: str, req: ExportReportRequest | None = None
+):
+    return await _export_report_html(
+        report_id, precomputed_highlight=req.highlight if req else None
+    )
+
+
+async def _export_report_html(
+    report_id: str, precomputed_highlight: dict | None = None
+) -> HTMLResponse:
+    if not report_id or len(report_id) > 12 or not report_id.isalnum():
+        raise HTTPException(status_code=400, detail="Invalid report ID")
+
+    report = await get_report(report_id)
+    if not report:
+        raise HTTPException(status_code=404, detail="Report not found")
+
+    highlight = precomputed_highlight
+    if not isinstance(highlight, dict) or "sentences" not in highlight:
+        from app.highlighter import highlight_analyze
+
+        content = report.text_excerpt.strip()
+        if len(content) >= MIN_TEXT_LENGTH:
+            highlight = await highlight_analyze(
+                content,
+                overall_score=report.overall_score,
+                engine_scores={r.engine_name: r.score for r in report.engine_results},
+                lang_override=normalize_language_override(report.language_override),
+            )
+        else:
+            highlight = {"sentences": [], "summary": {}, "coaching": None}
+
+    from app.exporter import render_html_export
+
+    html_doc = render_html_export(report, highlight)
+    filename = f"slopcheck-{report.id}-highlighted.html"
+    return HTMLResponse(
+        content=html_doc,
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @router.post(
